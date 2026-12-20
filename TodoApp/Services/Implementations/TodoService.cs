@@ -107,7 +107,7 @@ namespace TodoApp.Services.Implementations
         }
 
         /// <summary>
-        /// 期日まで2時間以内の未完了Todoを取得する
+        /// 期限切れおよび期日まで2時間以内の未完了Todoを取得する
         /// </summary>
         public async Task<IReadOnlyList<Todo>> GetUpcomingTodosAsync(
             DateTime now)
@@ -119,7 +119,6 @@ namespace TodoApp.Services.Implementations
             return todos
                 .Where(todo =>
                     !todo.IsCompleted &&
-                    todo.DueDate > now &&
                     todo.DueDate <= limit)
                 .OrderBy(todo => todo.DueDate)
                 .ToList();

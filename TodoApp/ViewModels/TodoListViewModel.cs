@@ -173,5 +173,16 @@ namespace TodoApp.ViewModels
                     "削除エラー");
             }
         }
+
+        /// <summary>
+        /// 一覧内のすべてのTODOの期限切れ状態を更新する
+        /// </summary>
+        public void RefreshOverdueStatuses()
+        {
+            foreach (var todo in Todos)
+            {
+                todo.RefreshOverdueStatus();
+            }
+        }
     }
 }

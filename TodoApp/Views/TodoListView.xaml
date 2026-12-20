@@ -37,6 +37,18 @@
 
             <Style.Triggers>
 
+                <!-- 期限切れの場合 -->
+                <DataTrigger Binding="{Binding IsOverdue}"
+                             Value="True">
+
+                    <Setter Property="Foreground"
+                            Value="#DC2626"/>
+
+                    <Setter Property="FontWeight"
+                            Value="SemiBold"/>
+
+                </DataTrigger>
+
                 <!-- 完了している場合 -->
                 <DataTrigger Binding="{Binding IsCompleted}"
                              Value="True">
@@ -53,8 +65,36 @@
 
         </Style>
 
+        <!-- 期限切れラベルのスタイル -->
+        <Style x:Key="OverdueLabelStyle"
+               TargetType="Border">
+
+            <!-- 通常時は非表示 -->
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Setter Property="Background" Value="#FEE2E2"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="7,3"/>
+            <Setter Property="Margin" Value="0,5,0,0"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+
+            <Style.Triggers>
+
+                <!-- 期限切れの場合に表示 -->
+                <DataTrigger Binding="{Binding IsOverdue}"
+                             Value="True">
+
+                    <Setter Property="Visibility"
+                            Value="Visible"/>
+
+                </DataTrigger>
+
+            </Style.Triggers>
+
+        </Style>
+
     </UserControl.Resources>
 
+    <!-- 画面全体 -->
     <Grid Background="#F3F4F6">
 
         <Grid.RowDefinitions>
@@ -74,6 +114,7 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
+                <!-- 画面タイトル -->
                 <TextBlock Grid.Column="0"
                            Text="TODO一覧"
                            FontSize="24"
@@ -81,16 +122,17 @@
                            Foreground="White"
                            VerticalAlignment="Center"/>
 
+                <!-- カレンダーへ戻るボタン -->
                 <Button Grid.Column="1"
-                           Content="カレンダーへ戻る"
-                           Command="{Binding BackToCalendarCommand}"
-                           Width="150"
-                           Height="36"
-                           FontSize="14"
-                           Background="White"
-                           Foreground="#2563EB"
-                           BorderThickness="0"
-                           Cursor="Hand"/>
+                        Content="カレンダーへ戻る"
+                        Command="{Binding BackToCalendarCommand}"
+                        Width="150"
+                        Height="36"
+                        FontSize="14"
+                        Background="White"
+                        Foreground="#2563EB"
+                        BorderThickness="0"
+                        Cursor="Hand"/>
 
             </Grid>
 
@@ -120,6 +162,7 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
+                    <!-- 選択日付 -->
                     <TextBlock Grid.Column="0"
                                Text="{Binding SelectedDate,
                                       StringFormat={}{0:yyyy年MM月dd日（ddd）}}"
@@ -128,17 +171,18 @@
                                Foreground="#1F2937"
                                VerticalAlignment="Center"/>
 
+                    <!-- 新規登録ボタン -->
                     <Button Grid.Column="1"
-                               Content="＋ 新規登録"
-                               Command="{Binding CreateTodoCommand}"
-                               Width="130"
-                               Height="42"
-                               FontSize="16"
-                               FontWeight="SemiBold"
-                               Background="#2563EB"
-                               Foreground="White"
-                               BorderThickness="0"
-                               Cursor="Hand"/>
+                            Content="＋ 新規登録"
+                            Command="{Binding CreateTodoCommand}"
+                            Width="130"
+                            Height="42"
+                            FontSize="16"
+                            FontWeight="SemiBold"
+                            Background="#2563EB"
+                            Foreground="White"
+                            BorderThickness="0"
+                            Cursor="Hand"/>
 
                 </Grid>
 
@@ -204,6 +248,19 @@
                                 <Setter Property="Margin"
                                         Value="0"/>
 
+                                <Style.Triggers>
+
+                                    <!-- 期限切れの場合は背景を薄い赤色にする -->
+                                    <DataTrigger Binding="{Binding IsOverdue}"
+                                                 Value="True">
+
+                                        <Setter Property="Background"
+                                                Value="#FEF2F2"/>
+
+                                    </DataTrigger>
+
+                                </Style.Triggers>
+
                             </Style>
 
                         </ListView.ItemContainerStyle>
@@ -228,21 +285,23 @@
 
                                         <!-- 完了チェック -->
                                         <CheckBox Grid.Column="0"
-                                              IsChecked="{Binding IsCompleted,
-                                                          Mode=OneWay}"
-                                              Command="{Binding ToggleCompletedCommand}"
-                                              HorizontalAlignment="Center"
-                                              VerticalAlignment="Center"
-                                              Cursor="Hand">
+                                                  IsChecked="{Binding IsCompleted,
+                                                              Mode=OneWay}"
+                                                  Command="{Binding ToggleCompletedCommand}"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"
+                                                  Cursor="Hand">
 
                                             <CheckBox.LayoutTransform>
+
                                                 <ScaleTransform ScaleX="1.4"
                                                                 ScaleY="1.4"/>
+
                                             </CheckBox.LayoutTransform>
 
                                         </CheckBox>
 
-                                        <!-- タイトル・エラーメッセージ -->
+                                        <!-- タイトル・期限切れ・エラーメッセージ -->
                                         <StackPanel Grid.Column="1"
                                                     Margin="10,0"
                                                     VerticalAlignment="Center">
@@ -250,6 +309,16 @@
                                             <!-- タイトル -->
                                             <TextBlock Text="{Binding Title}"
                                                        Style="{StaticResource TodoTitleStyle}"/>
+
+                                            <!-- 期限切れラベル -->
+                                            <Border Style="{StaticResource OverdueLabelStyle}">
+
+                                                <TextBlock Text="期限切れ"
+                                                           Foreground="#B91C1C"
+                                                           FontSize="11"
+                                                           FontWeight="SemiBold"/>
+
+                                            </Border>
 
                                             <!-- エラーメッセージ -->
                                             <TextBlock Text="{Binding ErrorMessage}"
@@ -261,10 +330,12 @@
 
                                                     <Style TargetType="TextBlock">
 
-                                                        <Setter Property="Margin" Value="0,4,0,0"/>
+                                                        <Setter Property="Margin"
+                                                                Value="0,4,0,0"/>
 
                                                         <Style.Triggers>
 
+                                                            <!-- エラーがない場合は非表示 -->
                                                             <DataTrigger Binding="{Binding ErrorMessage}"
                                                                          Value="">
 
@@ -297,6 +368,7 @@
                                                     HorizontalAlignment="Center"
                                                     VerticalAlignment="Center">
 
+                                            <!-- 編集ボタン -->
                                             <Button Content="編集"
                                                     Style="{StaticResource ActionButtonStyle}"
                                                     Background="#2563EB"
@@ -305,6 +377,7 @@
                                                               RelativeSource={RelativeSource AncestorType={x:Type ListView}}}"
                                                     CommandParameter="{Binding}"/>
 
+                                            <!-- 削除ボタン -->
                                             <Button Content="削除"
                                                     Style="{StaticResource ActionButtonStyle}"
                                                     Background="#DC2626"

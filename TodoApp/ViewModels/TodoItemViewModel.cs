@@ -39,6 +39,12 @@ namespace TodoApp.ViewModels
         public bool IsCompleted => _todo.IsCompleted;
 
         /// <summary>
+        /// 期限切れかどうか
+        /// </summary>
+        public bool IsOverdue =>
+            !IsCompleted && DueDate <= DateTime.Now;
+
+        /// <summary>
         /// エラーメッセージ
         /// </summary>
         [ObservableProperty]
@@ -82,7 +88,16 @@ namespace TodoApp.ViewModels
             {
                 // 画面に完了状態を通知
                 OnPropertyChanged(nameof(IsCompleted));
+                OnPropertyChanged(nameof(IsOverdue));
             }
+        }
+
+        /// <summary>
+        /// 期限切れ状態の表示を更新する
+        /// </summary>
+        public void RefreshOverdueStatus()
+        {
+            OnPropertyChanged(nameof(IsOverdue));
         }
     }
 }
