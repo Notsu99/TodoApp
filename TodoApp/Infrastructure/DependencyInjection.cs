@@ -1,0 +1,32 @@
+﻿using Microsoft.Extensions.DependencyInjection;
+using TodoApp.Repositories.Implementations;
+using TodoApp.Repositories.Interfaces;
+using TodoApp.Services.Implementations;
+using TodoApp.Services.Interfaces;
+
+namespace TodoApp.Infrastructure
+{
+    /// <summary>
+    /// DIコンテナへのサービス登録を管理する
+    /// </summary>
+    public static class DependencyInjection
+    {
+        /// <summary>
+        /// アプリケーションで使用するサービスを登録する
+        /// </summary>
+        public static IServiceCollection AddTodoAppServices(
+            this IServiceCollection services)
+        {
+            // Repositoryの登録
+            services.AddSingleton<ITodoRepository, JsonTodoRepository>();
+
+            // Serviceの登録
+            services.AddSingleton<ITodoService, TodoService>();
+
+            // Viewの登録
+            services.AddSingleton<MainWindow>();
+
+            return services;
+        }
+    }
+}
