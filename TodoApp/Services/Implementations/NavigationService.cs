@@ -13,6 +13,8 @@ namespace TodoApp.Services.Implementations
 
         private readonly Func<TodoListViewModel> _todoListViewModelFactory;
 
+        private readonly Func<TodoEditViewModel> _todoEditViewModelFactory;
+
         private ObservableObject? _currentViewModel;
 
         private bool _isNavigating;
@@ -31,10 +33,12 @@ namespace TodoApp.Services.Implementations
         /// </summary>
         public NavigationService(
             Func<CalendarViewModel> calendarViewModelFactory,
-            Func<TodoListViewModel> todoListViewModelFactory)
+            Func<TodoListViewModel> todoListViewModelFactory,
+            Func<TodoEditViewModel> todoEditViewModelFactory)
         {
             _calendarViewModelFactory = calendarViewModelFactory;
             _todoListViewModelFactory = todoListViewModelFactory;
+            _todoEditViewModelFactory = todoEditViewModelFactory;
         }
 
         /// <summary>
@@ -69,6 +73,64 @@ namespace TodoApp.Services.Implementations
 
                 // 選択した日付のTodoを取得
                 await viewModel.LoadTodosAsync(selectedDate);
+
+                // 表示画面を変更
+                CurrentViewModel = viewModel;
+            }
+            finally
+            {
+                _isNavigating = false;
+            }
+        }
+
+        /// <summary>
+        /// Todo新規登録画面に遷移する
+        /// </summary>
+        public void NavigateToTodoCreate(DateTime selectedDate)
+        {
+            if (_isNavigating)
+            {
+                return;
+            }
+
+            try
+            {
+                _isNavigating = true;
+
+                // 登録・編集画面のViewModelを取得
+                var viewModel = _todoEditViewModelFactory();
+
+                // 新規登録用に初期化
+                viewModel.InitializeForCreate(selectedDate);
+
+                // 表示画面を変更
+                CurrentViewModel = viewModel;
+            }
+            finally
+            {
+                _isNavigating = false;
+            }
+        }
+
+        /// <summary>
+        /// Todo編集画面に遷移する
+        /// </summary>
+        public async Task NavigateToTodoEditAsync(int todoId)
+        {
+            if (_isNavigating)
+            {
+                return;
+            }
+
+            try
+            {
+                _isNavigating = true;
+
+                // 登録・編集画面のViewModelを取得
+                var viewModel = _todoEditViewModelFactory();
+
+                // 編集用に初期化
+                await viewModel.InitializeForEditAsync(todoId);
 
                 // 表示画面を変更
                 CurrentViewModel = viewModel;
