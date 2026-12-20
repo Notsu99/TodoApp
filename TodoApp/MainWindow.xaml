@@ -14,7 +14,7 @@
         WindowStartupLocation="CenterScreen">
 
     <Grid>
-        <ContentControl Content="{Binding CurrentViewModel}" />
+        <ContentControl Content="{Binding NavigationService.CurrentViewModel}" />
     </Grid>
 
 </Window>

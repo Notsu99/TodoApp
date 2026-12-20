@@ -43,6 +43,7 @@
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
                 <!-- 説明文 -->
@@ -65,7 +66,8 @@
                                              Mode=TwoWay}"
                               DisplayDate="{Binding DisplayDate,
                                             Mode=TwoWay}"
-                              SelectionMode="SingleDate"/>
+                              SelectionMode="SingleDate"
+                              PreviewMouseUp="Calendar_PreviewMouseUp"/>
 
                 </Viewbox>
 
@@ -98,6 +100,7 @@
                             Cursor="Hand"/>
 
                     <Button Content="TODO一覧へ"
+                            Command="{Binding OpenTodoListCommand}"
                             Width="180"
                             Height="48"
                             FontSize="16"
@@ -105,9 +108,41 @@
                             Background="#2563EB"
                             Foreground="White"
                             BorderThickness="0"
-                            IsEnabled="False"/>
+                            Cursor="Hand"/>
 
                 </StackPanel>
+                <!-- エラーメッセージ -->
+                <TextBlock Grid.Row="4"
+                           Text="{Binding ErrorMessage}"
+                           Foreground="#DC2626"
+                           FontSize="14"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           HorizontalAlignment="Center">
+
+                    <TextBlock.Style>
+
+                        <Style TargetType="TextBlock">
+
+                            <Setter Property="Margin" Value="0,10,0,0"/>
+
+                            <Style.Triggers>
+
+                                <DataTrigger Binding="{Binding ErrorMessage}"
+                             Value="">
+
+                                    <Setter Property="Visibility"
+                            Value="Collapsed"/>
+
+                                </DataTrigger>
+
+                            </Style.Triggers>
+
+                        </Style>
+
+                    </TextBlock.Style>
+
+                </TextBlock>
 
             </Grid>
 

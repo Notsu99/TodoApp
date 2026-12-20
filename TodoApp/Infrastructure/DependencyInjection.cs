@@ -23,10 +23,20 @@ namespace TodoApp.Infrastructure
 
             // Serviceの登録
             services.AddSingleton<ITodoService, TodoService>();
+            services.AddSingleton<INavigationService, NavigationService>();
+            services.AddSingleton<IDialogService, DialogService>();
 
             // ViewModelの登録
             services.AddSingleton<MainViewModel>();
             services.AddSingleton<CalendarViewModel>();
+            services.AddTransient<TodoListViewModel>();
+
+            // ViewModel Factoryの登録
+            services.AddSingleton<Func<CalendarViewModel>>(provider =>
+                () => provider.GetRequiredService<CalendarViewModel>());
+
+            services.AddSingleton<Func<TodoListViewModel>>(provider =>
+                () => provider.GetRequiredService<TodoListViewModel>());
 
             // Viewの登録
             services.AddSingleton<MainWindow>();
