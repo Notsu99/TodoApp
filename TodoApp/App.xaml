@@ -17,6 +17,11 @@
             <views:TodoListView />
         </DataTemplate>
 
+        <!-- TODO登録・編集画面 -->
+        <DataTemplate DataType="{x:Type vm:TodoEditViewModel}">
+            <views:TodoEditView />
+        </DataTemplate>
+
     </Application.Resources>
 
 </Application>

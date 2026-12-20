@@ -22,5 +22,15 @@ namespace TodoApp.Services.Interfaces
         /// 指定した日付のTodo一覧画面に遷移する
         /// </summary>
         Task NavigateToTodoListAsync(DateTime selectedDate);
+
+        /// <summary>
+        /// Todo新規登録画面に遷移する
+        /// </summary>
+        void NavigateToTodoCreate(DateTime selectedDate);
+
+        /// <summary>
+        /// Todo編集画面に遷移する
+        /// </summary>
+        Task NavigateToTodoEditAsync(int todoId);
     }
 }

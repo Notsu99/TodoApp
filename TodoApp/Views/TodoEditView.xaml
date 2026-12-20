@@ -1,0 +1,262 @@
+﻿<UserControl x:Class="TodoApp.Views.TodoEditView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:vm="clr-namespace:TodoApp.ViewModels"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:TodoEditViewModel}"
+             d:DesignHeight="750"
+             d:DesignWidth="1000"
+             Language="ja-JP">
+
+    <!-- この画面で使用する共通スタイル -->
+    <UserControl.Resources>
+
+        <!-- 入力項目のラベル -->
+        <Style x:Key="InputLabelStyle"
+               TargetType="TextBlock">
+
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="#1F2937"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+
+        </Style>
+
+        <!-- 入力用テキストボックス -->
+        <Style x:Key="InputTextBoxStyle"
+               TargetType="TextBox">
+
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="BorderBrush" Value="#CBD5E1"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="White"/>
+
+        </Style>
+
+        <!-- エラーメッセージ -->
+        <Style x:Key="ErrorTextStyle"
+               TargetType="TextBlock">
+
+            <Setter Property="Foreground" Value="#DC2626"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Margin" Value="0,4,0,0"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+
+        </Style>
+
+        <!-- 時刻選択用コンボボックス -->
+        <Style x:Key="TimeComboBoxStyle"
+               TargetType="ComboBox">
+
+            <Setter Property="Width" Value="85"/>
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="VerticalContentAlignment"
+                    Value="Center"/>
+
+        </Style>
+
+        <!-- 操作ボタン -->
+        <Style x:Key="ActionButtonStyle"
+               TargetType="Button">
+
+            <Setter Property="Width" Value="150"/>
+            <Setter Property="Height" Value="46"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+
+        </Style>
+
+    </UserControl.Resources>
+
+    <Grid Background="#F3F4F6">
+
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- ヘッダー -->
+        <Border Grid.Row="0"
+                Background="#2563EB"
+                Padding="24,12">
+
+            <TextBlock Text="{Binding ScreenTitle}"
+                       d:Text="TODO登録"
+                       FontSize="24"
+                       FontWeight="Bold"
+                       Foreground="White"/>
+
+        </Border>
+
+        <!-- メインコンテンツ -->
+        <Border Grid.Row="1"
+                Background="White"
+                CornerRadius="16"
+                Padding="24"
+                Margin="16">
+
+            <Grid>
+
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- 入力フォーム -->
+                <ScrollViewer Grid.Row="0"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+
+                    <StackPanel MaxWidth="700"
+                                Margin="4,8,4,16"
+                                IsEnabled="{Binding CanEdit}">
+
+                        <!-- タイトル -->
+                        <TextBlock Style="{StaticResource InputLabelStyle}">
+                            <Run Text="タイトル"/>
+                            <Run Text=" *" Foreground="#DC2626"/>
+                        </TextBlock>
+
+                        <TextBox x:Name="TitleTextBox"
+                                 Text="{Binding Title,
+                                        Mode=TwoWay,
+                                        UpdateSourceTrigger=PropertyChanged,
+                                        ValidatesOnNotifyDataErrors=True}"
+                                 Style="{StaticResource InputTextBoxStyle}"
+                                 d:Text="会議資料を作成する"/>
+
+                        <!-- タイトルのエラーメッセージ -->
+                        <TextBlock
+                            Text="{Binding ElementName=TitleTextBox,
+                                   Path=(Validation.Errors)/ErrorContent}"
+                            Style="{StaticResource ErrorTextStyle}"/>
+
+                        <!-- 詳細 -->
+                        <TextBlock Text="詳細"
+                                   Style="{StaticResource InputLabelStyle}"
+                                   Margin="0,20,0,8"/>
+
+                        <TextBox Text="{Binding Description,
+                                        Mode=TwoWay,
+                                        UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource InputTextBoxStyle}"
+                                 Height="140"
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"
+                                 VerticalContentAlignment="Top"
+                                 VerticalScrollBarVisibility="Auto"
+                                 d:Text="明日の会議で使用する資料を作成する"/>
+
+                        <!-- 期日 -->
+                        <TextBlock Style="{StaticResource InputLabelStyle}"
+                                   Margin="0,20,0,8">
+                            <Run Text="期日"/>
+                            <Run Text=" *" Foreground="#DC2626"/>
+                        </TextBlock>
+
+                        <DatePicker x:Name="DueDatePicker"
+                                    SelectedDate="{Binding DueDate,
+                                                   Mode=TwoWay,
+                                                   UpdateSourceTrigger=PropertyChanged,
+                                                   ValidatesOnNotifyDataErrors=True}"
+                                    SelectedDateFormat="Short"
+                                    FontSize="16"
+                                    Height="40"
+                                    Padding="6,4"
+                                    VerticalContentAlignment="Center"/>
+
+                        <!-- 期日のエラーメッセージ -->
+                        <TextBlock
+                            Text="{Binding ElementName=DueDatePicker,
+                                   Path=(Validation.Errors)/ErrorContent}"
+                            Style="{StaticResource ErrorTextStyle}"/>
+
+                        <!-- 時刻 -->
+                        <TextBlock Style="{StaticResource InputLabelStyle}"
+                                   Margin="0,20,0,8">
+                            <Run Text="時刻"/>
+                            <Run Text=" *" Foreground="#DC2626"/>
+                        </TextBlock>
+
+                        <StackPanel Orientation="Horizontal">
+
+                            <!-- 時 -->
+                            <ComboBox ItemsSource="{Binding Hours}"
+                                      SelectedItem="{Binding SelectedHour,
+                                                     Mode=TwoWay}"
+                                      ItemStringFormat="{}{0:00}"
+                                      Style="{StaticResource TimeComboBoxStyle}"/>
+
+                            <TextBlock Text="時"
+                                       FontSize="16"
+                                       VerticalAlignment="Center"
+                                       Margin="8,0,20,0"/>
+
+                            <!-- 分 -->
+                            <ComboBox ItemsSource="{Binding Minutes}"
+                                      SelectedItem="{Binding SelectedMinute,
+                                                     Mode=TwoWay}"
+                                      ItemStringFormat="{}{0:00}"
+                                      Style="{StaticResource TimeComboBoxStyle}"/>
+
+                            <TextBlock Text="分"
+                                       FontSize="16"
+                                       VerticalAlignment="Center"
+                                       Margin="8,0,0,0"/>
+
+                        </StackPanel>
+
+                        <!-- 必須項目の説明 -->
+                        <TextBlock Text="* は必須項目です。"
+                                   FontSize="13"
+                                   Foreground="#6B7280"
+                                   Margin="0,20,0,0"/>
+
+                    </StackPanel>
+
+                </ScrollViewer>
+
+                <!-- 操作ボタン -->
+                <Border Grid.Row="1"
+                        BorderBrush="#E5E7EB"
+                        BorderThickness="0,1,0,0"
+                        Padding="0,20,0,0">
+
+                    <StackPanel Orientation="Horizontal"
+                                HorizontalAlignment="Center">
+
+                        <!-- キャンセルボタン -->
+                        <Button Content="{Binding CancelButtonText}"
+                                d:Content="キャンセル"
+                                Command="{Binding CancelCommand}"
+                                Style="{StaticResource ActionButtonStyle}"
+                                Background="#E5E7EB"
+                                Foreground="#1F2937"
+                                Margin="0,0,16,0"/>
+
+                        <!-- 登録・更新ボタン -->
+                        <Button Content="{Binding SaveButtonText}"
+                                d:Content="登録"
+                                Command="{Binding SaveCommand}"
+                                Style="{StaticResource ActionButtonStyle}"
+                                Background="#2563EB"
+                                Foreground="White"/>
+
+                    </StackPanel>
+
+                </Border>
+
+            </Grid>
+
+        </Border>
+
+    </Grid>
+
+</UserControl>

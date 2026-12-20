@@ -93,6 +93,47 @@ namespace TodoApp.ViewModels
         }
 
         /// <summary>
+        /// Todo新規登録画面へ遷移する
+        /// </summary>
+        [RelayCommand]
+        private void CreateTodo()
+        {
+            _navigationService.NavigateToTodoCreate(SelectedDate);
+        }
+
+        /// <summary>
+        /// Todo編集画面へ遷移する
+        /// </summary>
+        /// <param name="item">編集対象のTodo</param>
+        [RelayCommand]
+        private async Task EditTodoAsync(TodoItemViewModel? item)
+        {
+            // 編集対象が存在しない場合は終了
+            if (item is null)
+            {
+                return;
+            }
+
+            try
+            {
+                // 編集画面へ遷移
+                await _navigationService.NavigateToTodoEditAsync(item.Id);
+            }
+            catch (KeyNotFoundException)
+            {
+                _dialogService.ShowError(
+                    "編集対象のTODOが見つかりません。",
+                    "編集エラー");
+            }
+            catch (Exception)
+            {
+                _dialogService.ShowError(
+                    "TODOの読み込みに失敗しました。",
+                    "読み込みエラー");
+            }
+        }
+
+        /// <summary>
         /// 指定されたTodoを削除する
         /// </summary>
         /// <param name="item">削除対象のTodo</param>

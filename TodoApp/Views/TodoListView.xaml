@@ -129,15 +129,16 @@
                                VerticalAlignment="Center"/>
 
                     <Button Grid.Column="1"
-                            Content="＋ 新規登録"
-                            Width="130"
-                            Height="42"
-                            FontSize="16"
-                            FontWeight="SemiBold"
-                            Background="#2563EB"
-                            Foreground="White"
-                            BorderThickness="0"
-                            IsEnabled="False"/>
+                               Content="＋ 新規登録"
+                               Command="{Binding CreateTodoCommand}"
+                               Width="130"
+                               Height="42"
+                               FontSize="16"
+                               FontWeight="SemiBold"
+                               Background="#2563EB"
+                               Foreground="White"
+                               BorderThickness="0"
+                               Cursor="Hand"/>
 
                 </Grid>
 
@@ -300,7 +301,9 @@
                                                     Style="{StaticResource ActionButtonStyle}"
                                                     Background="#2563EB"
                                                     Margin="0,0,8,0"
-                                                    IsEnabled="False"/>
+                                                    Command="{Binding DataContext.EditTodoCommand,
+                                                              RelativeSource={RelativeSource AncestorType={x:Type ListView}}}"
+                                                    CommandParameter="{Binding}"/>
 
                                             <Button Content="削除"
                                                     Style="{StaticResource ActionButtonStyle}"
