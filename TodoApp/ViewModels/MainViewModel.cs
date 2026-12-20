@@ -1,4 +1,5 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
+using TodoApp.Services.Interfaces;
 
 namespace TodoApp.ViewModels
 {
@@ -12,18 +13,21 @@ namespace TodoApp.ViewModels
         /// </summary>
         [ObservableProperty]
         private string _windowTitle = "TODO管理アプリ";
+
         /// <summary>
-        /// 現在表示している画面のViewModel
+        /// 画面遷移サービス
         /// </summary>
-        [ObservableProperty]
-        private ObservableObject _currentViewModel;
+        public INavigationService NavigationService { get; }
 
         /// <summary>
         /// コンストラクタ
         /// </summary>
-        public MainViewModel(CalendarViewModel calendarViewModel)
+        public MainViewModel(INavigationService navigationService)
         {
-            _currentViewModel = calendarViewModel;
+            NavigationService = navigationService;
+
+            // 初期画面をカレンダー画面に設定
+            NavigationService.NavigateToCalendar();
         }
     }
 }

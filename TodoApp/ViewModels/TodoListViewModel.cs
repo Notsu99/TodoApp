@@ -1,0 +1,136 @@
+﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using System.Collections.ObjectModel;
+using TodoApp.Services.Interfaces;
+
+namespace TodoApp.ViewModels
+{
+    /// <summary>
+    /// Todo一覧画面のViewModel
+    /// </summary>
+    public partial class TodoListViewModel : ObservableObject
+    {
+        private readonly ITodoService _todoService;
+        private readonly INavigationService _navigationService;
+        private readonly IDialogService _dialogService;
+
+        /// <summary>
+        /// 選択されている日付
+        /// </summary>
+        [ObservableProperty]
+        private DateTime _selectedDate = DateTime.Today;
+
+        /// <summary>
+        /// Todo一覧
+        /// </summary>
+        public ObservableCollection<TodoItemViewModel> Todos { get; } = new();
+
+        /// <summary>
+        /// データ読み込み中かどうか
+        /// </summary>
+        [ObservableProperty]
+        private bool _isLoading;
+
+        /// <summary>
+        /// コンストラクタ
+        /// </summary>
+        public TodoListViewModel(
+            ITodoService todoService,
+            INavigationService navigationService,
+            IDialogService dialogService)
+        {
+            _todoService = todoService;
+            _navigationService = navigationService;
+            _dialogService = dialogService;
+        }
+
+        /// <summary>
+        /// 指定された日付のTodo一覧を読み込む
+        /// </summary>
+        public async Task LoadTodosAsync(DateTime date)
+        {
+            if (IsLoading)
+            {
+                return;
+            }
+
+            try
+            {
+                IsLoading = true;
+
+                // 指定された日付のTodoを取得
+                var todos = await _todoService.GetTodosByDateAsync(date);
+
+                // 選択日付を更新
+                SelectedDate = date.Date;
+
+                // 現在の一覧をクリア
+                Todos.Clear();
+
+                // TodoをTodoItemViewModelに変換して追加
+                foreach (var todo in todos)
+                {
+                    var itemViewModel = new TodoItemViewModel(
+                        todo,
+                        _todoService);
+
+                    Todos.Add(itemViewModel);
+                }
+            }
+            finally
+            {
+                IsLoading = false;
+            }
+        }
+
+        /// <summary>
+        /// カレンダー画面に戻る
+        /// </summary>
+        [RelayCommand]
+        private void BackToCalendar()
+        {
+            _navigationService.NavigateToCalendar();
+        }
+
+        /// <summary>
+        /// 指定されたTodoを削除する
+        /// </summary>
+        /// <param name="item">削除対象のTodo</param>
+        [RelayCommand]
+        private async Task DeleteTodoAsync(TodoItemViewModel? item)
+        {
+            // 削除対象が存在しない場合は終了
+            if (item is null)
+            {
+                return;
+            }
+
+            // 削除確認ダイアログを表示
+            var confirmed = _dialogService.ShowConfirmation(
+                $"「{item.Title}」を削除しますか？",
+                "削除確認");
+
+            // 「いいえ」が選択された場合は終了
+            if (!confirmed)
+            {
+                return;
+            }
+
+            try
+            {
+                // JSONファイルから削除
+                await _todoService.DeleteTodoAsync(item.Id);
+
+                // 画面上の一覧から削除
+                Todos.Remove(item);
+            }
+            catch (Exception)
+            {
+                // エラーダイアログを表示
+                _dialogService.ShowError(
+                    "TODOの削除に失敗しました。",
+                    "削除エラー");
+            }
+        }
+    }
+}
