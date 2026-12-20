@@ -26,6 +26,7 @@ namespace TodoApp.Infrastructure
 
             // ViewModelの登録
             services.AddSingleton<MainViewModel>();
+            services.AddSingleton<CalendarViewModel>();
 
             // Viewの登録
             services.AddSingleton<MainWindow>();
