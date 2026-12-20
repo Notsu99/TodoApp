@@ -1,0 +1,27 @@
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# ビルド生成物
+[Bb]in/
+[Oo]bj/
+
+# 発行・配布用ファイル
+artifacts/
+*.pubxml.user
+
+# ログファイル
+*.log
+
+# 個人の環境設定
+.env
+
+# TODOアプリのローカルデータ
+todos.json
+
+# Windows
+Thumbs.db
+Desktop.ini
