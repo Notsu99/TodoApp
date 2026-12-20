@@ -21,8 +21,11 @@ namespace TodoApp.Infrastructure
             // Repositoryの登録
             services.AddSingleton<ITodoRepository, JsonTodoRepository>();
 
-            // Serviceの登録
+            // TODOサービス
             services.AddSingleton<ITodoService, TodoService>();
+
+            // TODO通知監視サービス
+            services.AddSingleton<ITodoNotificationService, TodoNotificationService>();
             services.AddSingleton<INavigationService, NavigationService>();
             services.AddSingleton<IDialogService, DialogService>();
 
