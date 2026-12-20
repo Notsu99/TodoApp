@@ -1,9 +1,11 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
+using TodoApp.Infrastructure;
 using TodoApp.Repositories.Implementations;
 using TodoApp.Repositories.Interfaces;
 using TodoApp.Services.Implementations;
 using TodoApp.Services.Interfaces;
 using TodoApp.ViewModels;
+using TodoApp.Views;
 
 namespace TodoApp.Infrastructure
 {
@@ -26,6 +28,10 @@ namespace TodoApp.Infrastructure
 
             // TODO通知監視サービス
             services.AddSingleton<ITodoNotificationService, TodoNotificationService>();
+
+            // 通知画面管理サービス
+            services.AddSingleton<INotificationWindowService, NotificationWindowService>();
+
             services.AddSingleton<INavigationService, NavigationService>();
             services.AddSingleton<IDialogService, DialogService>();
 
@@ -34,6 +40,9 @@ namespace TodoApp.Infrastructure
             services.AddSingleton<CalendarViewModel>();
             services.AddTransient<TodoListViewModel>();
             services.AddTransient<TodoEditViewModel>();
+
+            // 通知画面ViewModel
+            services.AddTransient<NotificationViewModel>();
 
             // ViewModel Factoryの登録
             services.AddSingleton<Func<CalendarViewModel>>(provider =>
@@ -45,8 +54,15 @@ namespace TodoApp.Infrastructure
             services.AddSingleton<Func<TodoEditViewModel>>(provider =>
                 () => provider.GetRequiredService<TodoEditViewModel>());
 
+            // 通知画面生成用ファクトリ
+            services.AddSingleton<Func<NotificationWindow>>(provider =>
+                () => provider.GetRequiredService<NotificationWindow>());
+
             // Viewの登録
             services.AddSingleton<MainWindow>();
+
+            // 通知画面
+            services.AddTransient<NotificationWindow>();
 
             return services;
         }

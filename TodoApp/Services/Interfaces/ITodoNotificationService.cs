@@ -13,6 +13,11 @@ namespace TodoApp.Services.Interfaces
         event Action<IReadOnlyList<Todo>>? NotificationRequested;
 
         /// <summary>
+        /// 通知対象一覧の更新イベント
+        /// </summary>
+        event Action<IReadOnlyList<Todo>>? NotificationListUpdated;
+
+        /// <summary>
         /// 期日の監視を開始する
         /// </summary>
         void Start();

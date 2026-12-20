@@ -22,14 +22,22 @@ namespace TodoApp.Services.Implementations
         // 監視処理が実行中かどうか
         private bool _isChecking;
 
-        // 通知済みのTODOを管理する
-        private readonly HashSet<(int Id, DateTime CreatedAt, DateTime DueDate)>
-            _notifiedTodos = new();
+        // 通知済みのTODOと通知種別を管理する
+        private readonly HashSet<(
+            int Id,
+            DateTime CreatedAt,
+            DateTime DueDate,
+            NotificationType Type)> _notifiedTodos = new();
 
         /// <summary>
         /// 通知対象のTODOが存在する場合に発生するイベント
         /// </summary>
         public event Action<IReadOnlyList<Todo>>? NotificationRequested;
+
+        /// <summary>
+        /// 通知対象一覧の更新イベント
+        /// </summary>
+        public event Action<IReadOnlyList<Todo>>? NotificationListUpdated;
 
         /// <summary>
         /// コンストラクタ
@@ -82,7 +90,7 @@ namespace TodoApp.Services.Implementations
         }
 
         /// <summary>
-        /// 期日が近い未完了のTODOを確認する
+        /// 期日前および期限切れの未完了TODOを確認する
         /// </summary>
         private async Task CheckUpcomingTodosAsync()
         {
@@ -115,38 +123,41 @@ namespace TodoApp.Services.Implementations
                 Debug.WriteLine(
                     $"[TodoNotificationService] 通知対象：{upcomingTodos.Count}件");
 
-                // 通知対象が存在しない場合
-                if (upcomingTodos.Count == 0)
-                {
-                    return;
-                }
-
-                // まだ通知していないTODOを抽出
-                var newTodos = upcomingTodos
-                    .Where(todo => !_notifiedTodos.Contains(
-                        (todo.Id, todo.CreatedAt, todo.DueDate)))
+                // 通知対象のTODOから通知履歴用のキーを生成
+                var newNotificationKeys = upcomingTodos
+                    .Select(todo => (
+                        Id: todo.Id,
+                        CreatedAt: todo.CreatedAt,
+                        DueDate: todo.DueDate,
+                        Type: GetNotificationType(todo.DueDate, now)))
+                    .Where(key => !_notifiedTodos.Contains(key))
                     .ToList();
 
-                // すべて通知済みの場合
-                if (newTodos.Count == 0)
+                // 新しい通知対象が存在しない場合
+                if (newNotificationKeys.Count == 0)
                 {
+                    // 表示中の通知画面だけを更新
+                    NotificationListUpdated?.Invoke(upcomingTodos);
+
                     return;
                 }
 
                 Debug.WriteLine(
-                    $"[TodoNotificationService] 新規通知対象：{newTodos.Count}件");
+                    $"[TodoNotificationService] 新規通知対象：{newNotificationKeys.Count}件");
 
-                // 通知対象のTODOをまとめて通知
+                // 通知要求イベントを発行
                 if (!RaiseNotificationRequested(upcomingTodos))
                 {
                     return;
                 }
 
                 // 通知済みとして登録
-                foreach (var todo in newTodos)
+                foreach (var key in newNotificationKeys)
                 {
-                    _notifiedTodos.Add(
-                        (todo.Id, todo.CreatedAt, todo.DueDate));
+                    _notifiedTodos.Add(key);
+
+                    Debug.WriteLine(
+                        $"[TodoNotificationService] 通知登録：ID={key.Id}, 種別={key.Type}");
                 }
             }
             catch (Exception ex)
@@ -158,6 +169,21 @@ namespace TodoApp.Services.Implementations
             {
                 _isChecking = false;
             }
+        }
+
+        /// <summary>
+        /// 期日から通知種別を判定する
+        /// </summary>
+        /// <param name="dueDate">期日</param>
+        /// <param name="now">現在日時</param>
+        /// <returns>通知種別</returns>
+        private static NotificationType GetNotificationType(
+            DateTime dueDate,
+            DateTime now)
+        {
+            return dueDate <= now
+                ? NotificationType.Overdue
+                : NotificationType.Upcoming;
         }
 
         /// <summary>
