@@ -3,6 +3,7 @@ using TodoApp.Repositories.Implementations;
 using TodoApp.Repositories.Interfaces;
 using TodoApp.Services.Implementations;
 using TodoApp.Services.Interfaces;
+using TodoApp.ViewModels;
 
 namespace TodoApp.Infrastructure
 {
@@ -22,6 +23,9 @@ namespace TodoApp.Infrastructure
 
             // Serviceの登録
             services.AddSingleton<ITodoService, TodoService>();
+
+            // ViewModelの登録
+            services.AddSingleton<MainViewModel>();
 
             // Viewの登録
             services.AddSingleton<MainWindow>();
