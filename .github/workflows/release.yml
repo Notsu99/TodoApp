@@ -1,0 +1,307 @@
+name: TodoApp Release
+
+# バージョンタグがプッシュされた場合に実行
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+# 通常は読み取り権限のみ許可
+permissions:
+  contents: read
+
+# 同じタグに対する重複実行を制御
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+# 共通設定
+env:
+  DOTNET_VERSION: '10.0.x'
+  PROJECT_PATH: 'TodoApp/TodoApp.csproj'
+  BUILD_CONFIGURATION: 'Release'
+  RUNTIME_IDENTIFIER: 'win-x64'
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+
+jobs:
+
+  # ========================================
+  # インストーラー生成
+  # ========================================
+  build-installer:
+
+    name: Build TodoApp Installer
+
+    runs-on: windows-2025
+
+    timeout-minutes: 30
+
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+
+    steps:
+
+      # リポジトリの取得
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # バージョンタグの検証
+      - name: Validate release version
+        id: version
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+
+          if ($tag -cnotmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
+              throw "Invalid version tag: $tag"
+          }
+
+          $version = $tag.Substring(1)
+
+          foreach ($part in $version.Split('.')) {
+              if ([int]$part -gt 65534) {
+                  throw "Version number is too large."
+              }
+          }
+
+          Write-Host "Release version: $version"
+
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "APP_VERSION=$version" >> $env:GITHUB_ENV
+
+      # mainブランチに含まれているコミットか確認
+      - name: Validate release commit
+        shell: pwsh
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+
+          if ($LASTEXITCODE -ne 0) {
+              throw "Release commit must be included in main."
+          }
+
+          Write-Host "Release commit validated."
+
+      # .NET SDKのセットアップ
+      - name: Setup .NET SDK
+        id: setup-dotnet
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      # 使用する.NET SDKを指定
+      - name: Select .NET SDK
+        shell: pwsh
+        run: |
+          dotnet new globaljson `
+            --sdk-version "${{ steps.setup-dotnet.outputs.dotnet-version }}" `
+            --roll-forward latestPatch `
+            --force
+
+      # .NET環境の確認
+      - name: Show .NET information
+        run: dotnet --info
+
+      # TodoAppを自己完結型で発行
+      - name: Publish TodoApp
+        shell: pwsh
+        run: |
+          $version = $env:APP_VERSION
+          $publishDir = Join-Path $env:RUNNER_TEMP "TodoAppPublish"
+
+          dotnet publish "$env:PROJECT_PATH" `
+            --configuration "$env:BUILD_CONFIGURATION" `
+            --runtime "$env:RUNTIME_IDENTIFIER" `
+            --self-contained true `
+            --output "$publishDir" `
+            "-p:Version=$version" `
+            "-p:AssemblyVersion=$version.0" `
+            "-p:FileVersion=$version.0" `
+            "-p:PublishSingleFile=false" `
+            "-p:PublishTrimmed=false" `
+            "-p:DebugType=None" `
+            "-p:DebugSymbols=false"
+
+          if ($LASTEXITCODE -ne 0) {
+              throw "TodoApp publish failed."
+          }
+
+          if (-not (Test-Path "$publishDir\TodoApp.exe")) {
+              throw "TodoApp.exe was not found."
+          }
+
+          "PUBLISH_DIR=$publishDir" >> $env:GITHUB_ENV
+
+      # Inno Setup 7のダウンロードとインストール
+      - name: Install Inno Setup 7
+        shell: pwsh
+        run: |
+          $url = "https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe"
+
+          $installer = Join-Path $env:RUNNER_TEMP "innosetup.exe"
+          $installDir = Join-Path $env:RUNNER_TEMP "InnoSetup7"
+
+          Invoke-WebRequest `
+            -Uri $url `
+            -OutFile $installer
+
+          # デジタル署名の検証
+          $signature = Get-AuthenticodeSignature -FilePath $installer
+
+          if ($signature.Status -ne 'Valid') {
+              throw "Invalid Inno Setup digital signature."
+          }
+
+          $publisher = $signature.SignerCertificate.GetNameInfo(
+              [System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName,
+              $false
+          )
+
+          if ($publisher -ne 'Pyrsys B.V.') {
+              throw "Unexpected Inno Setup publisher: $publisher"
+          }
+
+          # サイレントインストール
+          $arguments = @(
+              '/VERYSILENT'
+              '/SUPPRESSMSGBOXES'
+              '/NORESTART'
+              '/SP-'
+              "/DIR=`"$installDir`""
+          )
+
+          $process = Start-Process `
+            -FilePath $installer `
+            -ArgumentList $arguments `
+            -Wait `
+            -PassThru
+
+          if ($process.ExitCode -ne 0) {
+              throw "Inno Setup installation failed."
+          }
+
+          $compiler = Join-Path $installDir "ISCC.exe"
+
+          if (-not (Test-Path $compiler)) {
+              throw "ISCC.exe was not found."
+          }
+
+          "ISCC_PATH=$compiler" >> $env:GITHUB_ENV
+
+      # インストーラーの生成
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $version = $env:APP_VERSION
+          $publishDir = $env:PUBLISH_DIR
+
+          $script = Join-Path $env:GITHUB_WORKSPACE "Installer\TodoApp.iss"
+          $outputDir = Join-Path $env:GITHUB_WORKSPACE "Installer\Output"
+
+          & "$env:ISCC_PATH" `
+            "/DMyAppVersion=$version" `
+            "/DMyPublishDir=$publishDir" `
+            "/O$outputDir" `
+            "$script"
+
+          if ($LASTEXITCODE -ne 0) {
+              throw "Installer compilation failed."
+          }
+
+          $installerPath = Join-Path `
+            $outputDir `
+            "TodoApp-Setup-$version.exe"
+
+          if (-not (Test-Path $installerPath)) {
+              throw "Generated installer was not found."
+          }
+
+          Write-Host "Installer created: $installerPath"
+
+      # SHA256チェックサムの生成
+      - name: Generate SHA256 checksum
+        shell: pwsh
+        run: |
+          $version = $env:APP_VERSION
+          $fileName = "TodoApp-Setup-$version.exe"
+
+          $filePath = Join-Path `
+            $env:GITHUB_WORKSPACE `
+            "Installer\Output\$fileName"
+
+          $hash = Get-FileHash `
+            -Path $filePath `
+            -Algorithm SHA256
+
+          $checksum = "$($hash.Hash.ToLowerInvariant())  $fileName"
+
+          Set-Content `
+            -Path "$filePath.sha256" `
+            -Value $checksum `
+            -Encoding ascii
+
+          Write-Host $checksum
+
+      # 生成したファイルを一時保存
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: TodoApp-Installer
+          path: |
+            Installer/Output/TodoApp-Setup-${{ steps.version.outputs.version }}.exe
+            Installer/Output/TodoApp-Setup-${{ steps.version.outputs.version }}.exe.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  # ========================================
+  # GitHub Releasesへの公開
+  # ========================================
+  release:
+
+    name: Publish GitHub Release
+
+    needs: build-installer
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 10
+
+    # 公開処理にだけ書き込み権限を付与
+    permissions:
+      contents: write
+
+    steps:
+
+      # インストーラーを取得
+      - name: Download installer artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: TodoApp-Installer
+          path: release-files
+
+      # チェックサムの検証
+      - name: Verify SHA256 checksum
+        shell: bash
+        env:
+          APP_VERSION: ${{ needs.build-installer.outputs.version }}
+        run: |
+          cd release-files
+          sha256sum --check "TodoApp-Setup-${APP_VERSION}.exe.sha256"
+
+      # GitHub Releasesに公開
+      - name: Create GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_VERSION: ${{ needs.build-installer.outputs.version }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "release-files/TodoApp-Setup-${APP_VERSION}.exe" \
+            "release-files/TodoApp-Setup-${APP_VERSION}.exe.sha256" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "TodoApp ${GITHUB_REF_NAME}" \
+            --verify-tag \
+            --generate-notes
