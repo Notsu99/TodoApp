@@ -1,5 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
 using System.IO;
 using System.Text.Json;
 using TodoApp.Services.Interfaces;
@@ -16,6 +17,9 @@ namespace TodoApp.ViewModels
 
         // 現在日時の取得
         private readonly TimeProvider _timeProvider;
+
+        // ロガー
+        private readonly ILogger<CalendarViewModel> _logger;
 
         /// <summary>
         /// カレンダーで選択している日付
@@ -41,10 +45,12 @@ namespace TodoApp.ViewModels
         /// </summary>
         public CalendarViewModel(
             INavigationService navigationService,
-            TimeProvider timeProvider)
+            TimeProvider timeProvider,
+            ILogger<CalendarViewModel> logger)
         {
             _navigationService = navigationService;
             _timeProvider = timeProvider;
+            _logger = logger;
 
             // カレンダーの初期日付を本日に設定
             SelectToday();
@@ -56,7 +62,6 @@ namespace TodoApp.ViewModels
         [RelayCommand]
         private void SelectToday()
         {
-            // 本日の日付を取得
             var today = _timeProvider.GetLocalNow().Date;
 
             SelectedDate = today;
@@ -84,7 +89,8 @@ namespace TodoApp.ViewModels
 
             await ExecuteNavigationAsync(
                 () => _navigationService
-                    .NavigateToTodoListAsync(selectedDate));
+                    .NavigateToTodoListAsync(selectedDate),
+                "日付別TODO一覧");
         }
 
         /// <summary>
@@ -94,15 +100,16 @@ namespace TodoApp.ViewModels
         private async Task OpenAllTodosAsync()
         {
             await ExecuteNavigationAsync(
-                _navigationService.NavigateToAllTodosAsync);
+                _navigationService.NavigateToAllTodosAsync,
+                "TODO全件一覧");
         }
 
         /// <summary>
         /// 画面遷移処理と例外処理を共通化する
         /// </summary>
-        /// <param name="navigationAction">画面遷移処理</param>
         private async Task ExecuteNavigationAsync(
-            Func<Task> navigationAction)
+            Func<Task> navigationAction,
+            string destination)
         {
             ErrorMessage = string.Empty;
 
@@ -110,20 +117,55 @@ namespace TodoApp.ViewModels
             {
                 await navigationAction();
             }
-            catch (JsonException)
+            catch (JsonException ex)
             {
+                _logger.LogError(
+                    "TODOデータの形式が正しくありません。" +
+                    " 遷移先：{Destination}" +
+                    " 行番号：{LineNumber}",
+                    destination,
+                    ex.LineNumber);
+
                 ErrorMessage =
                     "TODOデータの形式が正しくありません。";
             }
-            catch (IOException)
+            catch (UnauthorizedAccessException ex)
             {
+                _logger.LogError(
+                    "TODOデータへのアクセス権限がありません。" +
+                    " 遷移先：{Destination}" +
+                    " エラーコード：{ErrorCode}",
+                    destination,
+                    ex.HResult);
+
+                ErrorMessage =
+                    "TODOデータへのアクセス権限がありません。";
+            }
+            catch (IOException ex)
+            {
+                _logger.LogError(
+                    "TODOデータの読み込みに失敗しました。" +
+                    " 遷移先：{Destination}" +
+                    " エラーコード：{ErrorCode}",
+                    destination,
+                    ex.HResult);
+
                 ErrorMessage =
                     "TODOデータの読み込みに失敗しました。";
             }
-            catch (UnauthorizedAccessException)
+            catch (Exception ex)
             {
+                _logger.LogError(
+                    "画面遷移中に予期しないエラーが発生しました。" +
+                    " 遷移先：{Destination}" +
+                    " 例外種別：{ExceptionType}" +
+                    " エラーコード：{ErrorCode}",
+                    destination,
+                    ex.GetType().Name,
+                    ex.HResult);
+
                 ErrorMessage =
-                    "TODOデータへのアクセス権限がありません。";
+                    "画面の表示に失敗しました。";
             }
         }
     }

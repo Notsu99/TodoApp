@@ -1,34 +1,44 @@
-﻿using System.Windows;
+﻿using Microsoft.Extensions.Logging;
+using System.Windows;
 using System.Windows.Threading;
 using TodoApp.Models;
 using TodoApp.Services.Interfaces;
-using TodoApp.Views;
 using TodoApp.Settings;
+using TodoApp.Views;
 
 namespace TodoApp.Services.Implementations
 {
     /// <summary>
     /// TODO通知画面の生成・表示・終了を管理するサービス
     /// </summary>
-    public class NotificationWindowService : INotificationWindowService
+    public class NotificationWindowService
+        : INotificationWindowService
     {
         // 通知画面生成用のファクトリ
-        private readonly Func<NotificationWindow> _windowFactory;
+        private readonly Func<NotificationWindow>
+            _windowFactory;
+
+        // ロガー
+        private readonly ILogger<NotificationWindowService>
+            _logger;
 
         // 現在表示している通知画面
         private NotificationWindow? _notificationWindow;
 
         // 残り時間更新用タイマー
-        private readonly DispatcherTimer _remainingTimeTimer;
+        private readonly DispatcherTimer
+            _remainingTimeTimer;
 
         /// <summary>
         /// コンストラクタ
         /// </summary>
         public NotificationWindowService(
             Func<NotificationWindow> windowFactory,
-            NotificationSettings notificationSettings)
+            NotificationSettings notificationSettings,
+            ILogger<NotificationWindowService> logger)
         {
             _windowFactory = windowFactory;
+            _logger = logger;
 
             // タイマーの初期設定
             _remainingTimeTimer = new DispatcherTimer
@@ -38,19 +48,26 @@ namespace TodoApp.Services.Implementations
             };
 
             // タイマーイベントの登録
-            _remainingTimeTimer.Tick += OnRemainingTimeTimerTick;
+            _remainingTimeTimer.Tick +=
+                OnRemainingTimeTimerTick;
+
+            _logger.LogDebug(
+                "通知画面管理サービスを初期化しました。" +
+                " 更新間隔：{IntervalSeconds}秒",
+                notificationSettings.UpdateIntervalSeconds);
         }
 
         /// <summary>
         /// 通知画面を表示または更新する
         /// </summary>
-        /// <param name="todos">通知対象のTODO一覧</param>
-        public void ShowOrUpdate(IReadOnlyList<Todo> todos)
+        public void ShowOrUpdate(
+            IReadOnlyList<Todo> todos)
         {
             // 通知対象が存在しない場合
             if (todos.Count == 0)
             {
                 Close();
+
                 return;
             }
 
@@ -58,16 +75,27 @@ namespace TodoApp.Services.Implementations
             if (_notificationWindow is null)
             {
                 ShowWindow(todos);
+
                 return;
             }
 
             // 既存の通知画面を更新
             _notificationWindow.ViewModel.UpdateTodos(todos);
 
+            _logger.LogDebug(
+                "既存の通知画面を更新しました。" +
+                " 通知件数：{TodoCount}",
+                todos.Count);
+
             // 最小化されている場合は復元
-            if (_notificationWindow.WindowState == WindowState.Minimized)
+            if (_notificationWindow.WindowState ==
+                WindowState.Minimized)
             {
-                _notificationWindow.WindowState = WindowState.Normal;
+                _notificationWindow.WindowState =
+                    WindowState.Normal;
+
+                _logger.LogDebug(
+                    "最小化された通知画面を復元しました。");
             }
 
             // 通知画面をアクティブ化
@@ -77,8 +105,8 @@ namespace TodoApp.Services.Implementations
         /// <summary>
         /// 表示中の通知画面の内容を更新する
         /// </summary>
-        /// <param name="todos">通知対象のTODO一覧</param>
-        public void UpdateIfOpen(IReadOnlyList<Todo> todos)
+        public void UpdateIfOpen(
+            IReadOnlyList<Todo> todos)
         {
             // 通知画面が表示されていない場合
             if (_notificationWindow is null)
@@ -89,7 +117,12 @@ namespace TodoApp.Services.Implementations
             // 通知対象が存在しなくなった場合
             if (todos.Count == 0)
             {
+                _logger.LogDebug(
+                    "通知対象がなくなったため、" +
+                    "通知画面を閉じます。");
+
                 Close();
+
                 return;
             }
 
@@ -100,8 +133,8 @@ namespace TodoApp.Services.Implementations
         /// <summary>
         /// 通知画面を新しく生成して表示する
         /// </summary>
-        /// <param name="todos">通知対象のTODO一覧</param>
-        private void ShowWindow(IReadOnlyList<Todo> todos)
+        private void ShowWindow(
+            IReadOnlyList<Todo> todos)
         {
             // DIコンテナを利用して通知画面を生成
             var window = _windowFactory();
@@ -127,12 +160,19 @@ namespace TodoApp.Services.Implementations
                 if (_notificationWindow is not null)
                 {
                     _remainingTimeTimer.Start();
+
+                    _logger.LogInformation(
+                        "TODO通知画面を表示しました。" +
+                        " 通知件数：{TodoCount}",
+                        todos.Count);
                 }
             }
             catch
             {
                 // 表示に失敗した場合は参照とイベントを解除
                 ReleaseWindow(window);
+
+                // 呼び出し元で例外を記録する
                 throw;
             }
         }
@@ -149,26 +189,44 @@ namespace TodoApp.Services.Implementations
         /// 残り時間を定期更新する
         /// </summary>
         private void OnRemainingTimeTimerTick(
-            object? sender, EventArgs e)
+            object? sender,
+            EventArgs e)
         {
-            _notificationWindow?.ViewModel.UpdateRemainingTimes();
+            try
+            {
+                _notificationWindow?
+                    .ViewModel
+                    .UpdateRemainingTimes();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "通知画面の残り時間の更新に失敗しました。");
+            }
         }
 
         /// <summary>
         /// 通知画面が閉じられた際の処理
         /// </summary>
-        private void OnWindowClosed(object? sender, EventArgs e)
+        private void OnWindowClosed(
+            object? sender,
+            EventArgs e)
         {
             if (sender is NotificationWindow window)
             {
                 ReleaseWindow(window);
+
+                _logger.LogInformation(
+                    "TODO通知画面を閉じました。");
             }
         }
 
         /// <summary>
         /// 通知画面に関連する処理を解放する
         /// </summary>
-        private void ReleaseWindow(NotificationWindow window)
+        private void ReleaseWindow(
+            NotificationWindow window)
         {
             // 残り時間の定期更新を停止
             _remainingTimeTimer.Stop();

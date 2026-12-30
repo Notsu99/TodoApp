@@ -1,5 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows.Data;
@@ -15,29 +16,27 @@ namespace TodoApp.ViewModels
     public partial class AllTodosViewModel
         : ObservableObject, IOverdueStatusUpdater
     {
-        // TODOサービス
         private readonly ITodoService _todoService;
 
-        // 画面遷移サービス
         private readonly INavigationService _navigationService;
 
-        // ダイアログサービス
         private readonly IDialogService _dialogService;
 
-        // 一括削除画面管理サービス
         private readonly IBulkDeleteWindowService
             _bulkDeleteWindowService;
 
-        // 現在日時の取得
-        private readonly TimeProvider _timeProvider;
+        // TODO1件分のViewModel生成用ファクトリ
+        private readonly Func<Todo, TodoItemViewModel>
+            _todoItemViewModelFactory;
+
+        // ロガー
+        private readonly ILogger<AllTodosViewModel> _logger;
 
         // 表示用のコレクションビュー
         private readonly ListCollectionView _todosView;
 
-        // 検索に適用中の開始日
+        // 適用中の検索期間
         private DateTime? _appliedStartDate;
-
-        // 検索に適用中の終了日
         private DateTime? _appliedEndDate;
 
         /// <summary>
@@ -53,19 +52,10 @@ namespace TodoApp.ViewModels
         /// </summary>
         public ICollectionView TodosView => _todosView;
 
-        /// <summary>
-        /// 表示中のTODO件数
-        /// </summary>
         public int DisplayedCount => _todosView.Count;
 
-        /// <summary>
-        /// TODOの全件数
-        /// </summary>
         public int TotalCount => Todos.Count;
 
-        /// <summary>
-        /// 表示対象が存在しない場合のメッセージ
-        /// </summary>
         public string EmptyMessage =>
             TotalCount == 0
                 ? "登録されているTODOはありません"
@@ -100,25 +90,16 @@ namespace TodoApp.ViewModels
         [NotifyCanExecuteChangedFor(nameof(OpenBulkDeleteCommand))]
         private DateTime? _endDate;
 
-        /// <summary>
-        /// 検索期間が正しいかどうか
-        /// </summary>
         public bool IsDateRangeValid =>
             !StartDate.HasValue ||
             !EndDate.HasValue ||
             StartDate.Value.Date <= EndDate.Value.Date;
 
-        /// <summary>
-        /// 検索期間の入力エラーメッセージ
-        /// </summary>
         public string DateRangeErrorMessage =>
             IsDateRangeValid
                 ? string.Empty
                 : "終了日は開始日以降の日付を指定してください。";
 
-        /// <summary>
-        /// 入力した期間がまだ検索に反映されていないか
-        /// </summary>
         public bool HasPendingDateChanges =>
             StartDate?.Date != _appliedStartDate ||
             EndDate?.Date != _appliedEndDate;
@@ -139,42 +120,40 @@ namespace TodoApp.ViewModels
             ITodoService todoService,
             INavigationService navigationService,
             IDialogService dialogService,
-            TimeProvider timeProvider,
-            IBulkDeleteWindowService bulkDeleteWindowService)
+            IBulkDeleteWindowService bulkDeleteWindowService,
+            Func<Todo, TodoItemViewModel> todoItemViewModelFactory,
+            ILogger<AllTodosViewModel> logger)
         {
             _todoService = todoService;
             _navigationService = navigationService;
             _dialogService = dialogService;
-            _timeProvider = timeProvider;
             _bulkDeleteWindowService = bulkDeleteWindowService;
+            _todoItemViewModelFactory = todoItemViewModelFactory;
+            _logger = logger;
 
-            // 表示用のコレクションビューを作成
+            // 表示用のビューを生成
             _todosView = new ListCollectionView(Todos);
 
-            // 絞り込み処理を登録
             _todosView.Filter = FilterTodo;
 
-            // 完了状態の変更を監視
+            // 完了状態と期日の変更を監視
             _todosView.LiveFilteringProperties.Add(
                 nameof(TodoItemViewModel.IsCompleted));
 
-            // 期日の変更を監視
             _todosView.LiveFilteringProperties.Add(
                 nameof(TodoItemViewModel.DueDate));
 
-            // 自動絞り込みを有効化
             _todosView.IsLiveFiltering = true;
 
-            // 表示件数が変更された場合の処理
+            // 表示件数の変更を通知
             TodosView.CollectionChanged += (_, _) =>
             {
                 OnPropertyChanged(nameof(DisplayedCount));
 
-                // 削除管理ボタンの実行可否を更新
                 OpenBulkDeleteCommand.NotifyCanExecuteChanged();
             };
 
-            // TODOの全件数が変更された場合の処理
+            // 全件数の変更を通知
             Todos.CollectionChanged += (_, _) =>
             {
                 OnPropertyChanged(nameof(TotalCount));
@@ -187,7 +166,6 @@ namespace TodoApp.ViewModels
         /// </summary>
         public async Task LoadTodosAsync()
         {
-            // 二重読み込みを防止
             if (IsLoading)
             {
                 return;
@@ -197,21 +175,15 @@ namespace TodoApp.ViewModels
             {
                 IsLoading = true;
 
-                // すべてのTODOを取得
                 var todos =
                     await _todoService.GetAllTodosAsync();
 
-                // 現在の一覧をクリア
                 Todos.Clear();
 
-                // TODOをViewModelに変換して追加
                 foreach (var todo in todos)
                 {
                     var itemViewModel =
-                        new TodoItemViewModel(
-                            todo,
-                            _todoService,
-                            _timeProvider);
+                        _todoItemViewModelFactory(todo);
 
                     Todos.Add(itemViewModel);
                 }
@@ -223,7 +195,7 @@ namespace TodoApp.ViewModels
         }
 
         /// <summary>
-        /// TODOが絞り込み条件に一致するか判定する
+        /// 絞り込み条件の判定
         /// </summary>
         private bool FilterTodo(object obj)
         {
@@ -232,13 +204,11 @@ namespace TodoApp.ViewModels
                 return false;
             }
 
-            // 検索期間外の場合は表示しない
             if (!IsWithinDateRange(todo.DueDate))
             {
                 return false;
             }
 
-            // 完了状態による絞り込み
             return SelectedFilter switch
             {
                 TodoFilterType.All => true,
@@ -254,11 +224,10 @@ namespace TodoApp.ViewModels
         }
 
         /// <summary>
-        /// TODOの期日が検索期間内か判定する
+        /// 検索期間内か判定する
         /// </summary>
         private bool IsWithinDateRange(DateTime dueDate)
         {
-            // 時刻を除いた日付を取得
             var targetDate = dueDate.Date;
 
             if (_appliedStartDate.HasValue &&
@@ -277,33 +246,34 @@ namespace TodoApp.ViewModels
         }
 
         /// <summary>
-        /// 絞り込み条件が変更された際の処理
+        /// 絞り込み条件の変更時
         /// </summary>
         partial void OnSelectedFilterChanged(
             TodoFilterType value)
         {
             TodosView.Refresh();
+
+            _logger.LogDebug(
+                "TODOの絞り込み条件を変更しました。" +
+                " 条件：{FilterType}" +
+                " 表示件数：{DisplayedCount}",
+                value,
+                DisplayedCount);
         }
 
-        /// <summary>
-        /// 完了状態の絞り込み条件を変更する
-        /// </summary>
         [RelayCommand]
         private void ChangeFilter(TodoFilterType filterType)
         {
             SelectedFilter = filterType;
         }
 
-        /// <summary>
-        /// 検索処理を実行できるか判定する
-        /// </summary>
         private bool CanSearch()
         {
             return !IsLoading && IsDateRangeValid;
         }
 
         /// <summary>
-        /// 入力された期間で検索する
+        /// 期間検索を実行する
         /// </summary>
         [RelayCommand(CanExecute = nameof(CanSearch))]
         private void Search()
@@ -313,43 +283,40 @@ namespace TodoApp.ViewModels
                 return;
             }
 
-            // 入力された検索期間を適用
             _appliedStartDate = StartDate?.Date;
             _appliedEndDate = EndDate?.Date;
 
-            // 表示対象を再評価
             TodosView.Refresh();
 
-            // 検索条件の適用状態を通知
             OnPropertyChanged(nameof(HasPendingDateChanges));
 
-            // 削除管理ボタンの実行可否を更新
             OpenBulkDeleteCommand.NotifyCanExecuteChanged();
+
+            _logger.LogDebug(
+                "TODOの期間検索を実行しました。" +
+                " 表示件数：{DisplayedCount}" +
+                " 全件数：{TotalCount}",
+                DisplayedCount,
+                TotalCount);
         }
 
-        /// <summary>
-        /// 検索条件をクリアできるか判定する
-        /// </summary>
         private bool CanClearFilter()
         {
             return !IsLoading;
         }
 
         /// <summary>
-        /// 検索条件を初期化する
+        /// 検索条件をクリアする
         /// </summary>
         [RelayCommand(CanExecute = nameof(CanClearFilter))]
         private void ClearFilter()
         {
-            // 入力中の検索期間を初期化
             StartDate = null;
             EndDate = null;
 
-            // 適用中の検索期間を初期化
             _appliedStartDate = null;
             _appliedEndDate = null;
 
-            // 完了状態の絞り込みを初期化
             if (SelectedFilter == TodoFilterType.All)
             {
                 TodosView.Refresh();
@@ -362,10 +329,13 @@ namespace TodoApp.ViewModels
             OnPropertyChanged(nameof(HasPendingDateChanges));
 
             OpenBulkDeleteCommand.NotifyCanExecuteChanged();
+
+            _logger.LogDebug(
+                "TODOの検索条件をクリアしました。");
         }
 
         /// <summary>
-        /// 一括削除画面を表示できるか判定する
+        /// 一括削除画面の表示可否を判定する
         /// </summary>
         private bool CanOpenBulkDelete()
         {
@@ -386,12 +356,15 @@ namespace TodoApp.ViewModels
                 return;
             }
 
-            // 他のデータ更新処理が終わるまで待ってもらう
+            // TODOの更新処理中は一括削除を禁止
             if (DeleteTodoCommand.IsRunning ||
                 EditTodoCommand.IsRunning ||
                 Todos.Any(todo =>
                     todo.ToggleCompletedCommand.IsRunning))
             {
+                _logger.LogDebug(
+                    "TODOの処理中のため一括削除を中止しました。");
+
                 _dialogService.ShowError(
                     "処理中のTODOがあります。" +
                     "処理が完了してから再度実行してください。",
@@ -404,28 +377,37 @@ namespace TodoApp.ViewModels
 
             try
             {
-                // 現在の絞り込み状態を確定
                 TodosView.Refresh();
 
-                // 表示中のTODOだけを削除候補として取得
+                // 表示中のTODOだけを取得
                 var displayedTodos = TodosView
                     .Cast<TodoItemViewModel>()
                     .Select(todo => todo.ToBulkDeleteTarget())
                     .ToArray();
 
-                // 対象が存在しない場合は終了
                 if (displayedTodos.Length == 0)
                 {
                     return;
                 }
 
-                // 一括削除ポップアップを表示
+                _logger.LogDebug(
+                    "一括削除画面を表示します。" +
+                    " 表示件数：{DisplayedCount}",
+                    displayedTodos.Length);
+
                 requiresReload =
                     _bulkDeleteWindowService.ShowDialog(
                         displayedTodos);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                _logger.LogError(
+                    "一括削除画面の表示に失敗しました。" +
+                    " 例外種別：{ExceptionType}" +
+                    " エラーコード：{ErrorCode}",
+                    ex.GetType().Name,
+                    ex.HResult);
+
                 _dialogService.ShowError(
                     "一括削除画面の表示に失敗しました。",
                     "画面表示エラー");
@@ -433,20 +415,29 @@ namespace TodoApp.ViewModels
                 return;
             }
 
-            // キャンセルされた場合は終了
             if (!requiresReload)
             {
+                _logger.LogDebug(
+                    "削除を実行せずに一括削除画面を閉じました。");
+
                 return;
             }
 
             try
             {
-                // 検索条件を維持したまま再読み込み
+                // 検索条件を維持して再読み込み
                 await LoadTodosAsync();
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                // 削除済みかもしれない古いデータの操作を防止
+                _logger.LogError(
+                    "一括削除後の一覧再読み込みに失敗しました。" +
+                    " 例外種別：{ExceptionType}" +
+                    " エラーコード：{ErrorCode}",
+                    ex.GetType().Name,
+                    ex.HResult);
+
+                // 古いデータの操作を防止
                 Todos.Clear();
 
                 _dialogService.ShowError(
@@ -462,7 +453,21 @@ namespace TodoApp.ViewModels
         [RelayCommand]
         private void BackToCalendar()
         {
-            _navigationService.NavigateToCalendar();
+            try
+            {
+                _navigationService.NavigateToCalendar();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    "カレンダー画面への遷移に失敗しました。" +
+                    " 例外種別：{ExceptionType}",
+                    ex.GetType().Name);
+
+                _dialogService.ShowError(
+                    "カレンダー画面の表示に失敗しました。",
+                    "画面遷移エラー");
+            }
         }
 
         /// <summary>
@@ -484,12 +489,24 @@ namespace TodoApp.ViewModels
             }
             catch (KeyNotFoundException)
             {
+                _logger.LogWarning(
+                    "編集対象のTODOが見つかりません。" +
+                    " ID：{TodoId}",
+                    item.Id);
+
                 _dialogService.ShowError(
                     "編集対象のTODOが見つかりません。",
                     "編集エラー");
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                _logger.LogError(
+                    "TODO編集画面への遷移に失敗しました。" +
+                    " ID：{TodoId}" +
+                    " 例外種別：{ExceptionType}",
+                    item.Id,
+                    ex.GetType().Name);
+
                 _dialogService.ShowError(
                     "TODOの読み込みに失敗しました。",
                     "読み込みエラー");
@@ -514,19 +531,42 @@ namespace TodoApp.ViewModels
 
             if (!confirmed)
             {
+                _logger.LogDebug(
+                    "TODOの削除をキャンセルしました。" +
+                    " ID：{TodoId}",
+                    item.Id);
+
                 return;
             }
 
             try
             {
-                // TODOを削除
                 await _todoService.DeleteTodoAsync(item.Id);
 
-                // 画面上の一覧から削除
                 Todos.Remove(item);
             }
-            catch (Exception)
+            catch (KeyNotFoundException)
             {
+                _logger.LogWarning(
+                    "削除対象のTODOが見つかりません。" +
+                    " ID：{TodoId}",
+                    item.Id);
+
+                _dialogService.ShowError(
+                    "削除対象のTODOが見つかりません。",
+                    "削除エラー");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    "TODOの削除に失敗しました。" +
+                    " ID：{TodoId}" +
+                    " 例外種別：{ExceptionType}" +
+                    " エラーコード：{ErrorCode}",
+                    item.Id,
+                    ex.GetType().Name,
+                    ex.HResult);
+
                 _dialogService.ShowError(
                     "TODOの削除に失敗しました。",
                     "削除エラー");
@@ -534,7 +574,7 @@ namespace TodoApp.ViewModels
         }
 
         /// <summary>
-        /// 一覧内のすべてのTODOの期限切れ状態を更新する
+        /// 期限切れ状態を更新する
         /// </summary>
         public void RefreshOverdueStatuses()
         {

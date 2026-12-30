@@ -1,12 +1,16 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Serilog;
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Threading;
 using TodoApp.Infrastructure;
 using TodoApp.Models;
 using TodoApp.Repositories.Interfaces;
 using TodoApp.Services.Interfaces;
+using TodoApp.Settings;
 using TodoApp.ViewModels.Interfaces;
 
 namespace TodoApp
@@ -19,14 +23,22 @@ namespace TodoApp
         // DIコンテナ
         private ServiceProvider? _serviceProvider;
 
+        // アプリケーション用ロガー
+        private ILogger<App>? _logger;
+
         // 画面遷移サービス
         private INavigationService? _navigationService;
 
         // TODO通知監視サービス
-        private ITodoNotificationService? _todoNotificationService;
+        private ITodoNotificationService?
+            _todoNotificationService;
 
         // 通知画面管理サービス
-        private INotificationWindowService? _notificationWindowService;
+        private INotificationWindowService?
+            _notificationWindowService;
+
+        // 致命的なエラーの処理中かどうか
+        private bool _isHandlingFatalError;
 
         /// <summary>
         /// アプリケーション起動時の処理
@@ -36,77 +48,71 @@ namespace TodoApp
         {
             base.OnStartup(e);
 
-            // 初期化中にアプリが終了することを防ぐ
+            // 初期化中の自動終了を防止
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
+            // 未処理例外イベントを登録
+            RegisterExceptionHandlers();
 
             try
             {
-                // サービスコレクションを作成
-                var services = new ServiceCollection();
+                // ログ設定を生成
+                var loggingSettings = new LoggingSettings();
 
-                // アプリケーションで使用するサービスを登録
-                services.AddTodoAppServices();
+                // Serilogを初期化
+                InitializeLogging(loggingSettings);
+
+                Log.Information(
+                    "アプリケーションを起動しました。");
 
                 // DIコンテナを構築
-                _serviceProvider = services.BuildServiceProvider(
-                    new ServiceProviderOptions
-                    {
-                        ValidateOnBuild = true,
-                        ValidateScopes = true
-                    });
+                _serviceProvider =
+                    BuildServiceProvider(loggingSettings);
+
+                // アプリケーション用ロガーを取得
+                _logger = _serviceProvider
+                    .GetRequiredService<ILogger<App>>();
+
+                _logger.LogInformation(
+                    "DIコンテナの構築が完了しました。");
 
                 // TODOデータの検証・復旧
                 var canStart =
                     await ValidateTodoDataAsync(
                         _serviceProvider);
 
-                // 起動できない場合は終了
                 if (!canStart)
                 {
+                    _logger.LogWarning(
+                        "TODOデータの確認により起動を中止しました。");
+
                     Shutdown();
 
                     return;
                 }
 
-                // メインウィンドウを取得
-                MainWindow = _serviceProvider
-                    .GetRequiredService<MainWindow>();
-
-                // 画面遷移サービスを取得
-                _navigationService = _serviceProvider
-                    .GetRequiredService<INavigationService>();
-
-                // TODO通知監視サービスを取得
-                _todoNotificationService = _serviceProvider
-                    .GetRequiredService<ITodoNotificationService>();
-
-                // 通知画面管理サービスを取得
-                _notificationWindowService = _serviceProvider
-                    .GetRequiredService<INotificationWindowService>();
-
-                // メインウィンドウを閉じたらアプリを終了
-                ShutdownMode = ShutdownMode.OnMainWindowClose;
+                // 各サービスの初期化
+                InitializeServices(_serviceProvider);
 
                 // メインウィンドウを表示
-                MainWindow.Show();
+                ShowMainWindow(_serviceProvider);
 
-                // 通知要求イベントを購読
-                _todoNotificationService.NotificationRequested +=
-                    OnNotificationRequested;
+                // 通知監視を開始
+                StartNotificationMonitoring();
 
-                // 通知一覧更新イベントを購読
-                _todoNotificationService.NotificationListUpdated +=
-                    OnNotificationListUpdated;
-
-                // TODOの監視を開始
-                _todoNotificationService.Start();
+                _logger.LogInformation(
+                    "アプリケーションの初期化が完了しました。");
             }
             catch (Exception ex)
             {
+                Log.Fatal(
+                    ex,
+                    "アプリケーションの起動に失敗しました。");
+
                 Debug.WriteLine(
                     $"[App] 起動エラー：{ex}");
 
-                // DIコンテナ自体が構築できない場合にも対応
+                // DIコンテナが構築できない場合にも対応
                 MessageBox.Show(
                     "アプリケーションの起動に失敗しました。\n" +
                     "アプリケーションを終了します。",
@@ -119,15 +125,141 @@ namespace TodoApp
         }
 
         /// <summary>
-        /// 起動時にTODOデータの検証を行う
+        /// ログ出力機能を初期化する
         /// </summary>
-        /// <param name="serviceProvider">
-        /// DIコンテナ
-        /// </param>
-        /// <returns>
-        /// 起動可能な場合はtrue
-        /// </returns>
-        private static async Task<bool> ValidateTodoDataAsync(
+        private static void InitializeLogging(
+            LoggingSettings settings)
+        {
+            // Serilog内部のエラーをデバッグ出力する
+            Serilog.Debugging.SelfLog.Enable(
+                message => Debug.WriteLine(message));
+
+            // グローバルロガーを設定
+            Log.Logger =
+                LoggingConfiguration.CreateLogger(settings);
+        }
+
+        /// <summary>
+        /// DIコンテナを構築する
+        /// </summary>
+        private static ServiceProvider BuildServiceProvider(
+            LoggingSettings loggingSettings)
+        {
+            // サービスコレクションを作成
+            var services = new ServiceCollection();
+
+            // ログ設定を登録
+            services.AddSingleton(loggingSettings);
+
+            // アプリケーションのサービスを登録
+            services.AddTodoAppServices();
+
+            // DIコンテナを構築
+            return services.BuildServiceProvider(
+                new ServiceProviderOptions
+                {
+                    ValidateOnBuild = true,
+                    ValidateScopes = true
+                });
+        }
+
+        /// <summary>
+        /// アプリケーションで使用するサービスを初期化する
+        /// </summary>
+        private void InitializeServices(
+            IServiceProvider serviceProvider)
+        {
+            // 画面遷移サービスを取得
+            _navigationService = serviceProvider
+                .GetRequiredService<INavigationService>();
+
+            // TODO通知監視サービスを取得
+            _todoNotificationService = serviceProvider
+                .GetRequiredService<ITodoNotificationService>();
+
+            // 通知画面管理サービスを取得
+            _notificationWindowService = serviceProvider
+                .GetRequiredService<INotificationWindowService>();
+
+            _logger?.LogDebug(
+                "各サービスの初期化が完了しました。");
+        }
+
+        /// <summary>
+        /// メインウィンドウを表示する
+        /// </summary>
+        private void ShowMainWindow(
+            IServiceProvider serviceProvider)
+        {
+            // メインウィンドウを取得
+            MainWindow = serviceProvider
+                .GetRequiredService<MainWindow>();
+
+            // メインウィンドウを閉じたら終了
+            ShutdownMode = ShutdownMode.OnMainWindowClose;
+
+            // メインウィンドウを表示
+            MainWindow.Show();
+
+            _logger?.LogInformation(
+                "メインウィンドウを表示しました。");
+        }
+
+        /// <summary>
+        /// TODO通知監視を開始する
+        /// </summary>
+        private void StartNotificationMonitoring()
+        {
+            if (_todoNotificationService is null)
+            {
+                throw new InvalidOperationException(
+                    "TODO通知監視サービスが初期化されていません。");
+            }
+
+            // 通知要求イベントを購読
+            _todoNotificationService.NotificationRequested +=
+                OnNotificationRequested;
+
+            // 通知一覧更新イベントを購読
+            _todoNotificationService.NotificationListUpdated +=
+                OnNotificationListUpdated;
+
+            // TODOの監視を開始
+            _todoNotificationService.Start();
+
+            _logger?.LogInformation(
+                "TODO通知監視を開始しました。");
+        }
+
+        /// <summary>
+        /// TODO通知監視を停止する
+        /// </summary>
+        private void StopNotificationMonitoring()
+        {
+            if (_todoNotificationService is null)
+            {
+                return;
+            }
+
+            // TODOの監視を停止
+            _todoNotificationService.Stop();
+
+            // 通知要求イベントの購読解除
+            _todoNotificationService.NotificationRequested -=
+                OnNotificationRequested;
+
+            // 通知一覧更新イベントの購読解除
+            _todoNotificationService.NotificationListUpdated -=
+                OnNotificationListUpdated;
+
+            _logger?.LogInformation(
+                "TODO通知監視を停止しました。");
+        }
+
+        /// <summary>
+        /// 起動時にTODOデータを検証する
+        /// </summary>
+        private async Task<bool> ValidateTodoDataAsync(
             IServiceProvider serviceProvider)
         {
             var dialogService = serviceProvider
@@ -140,17 +272,31 @@ namespace TodoApp
 
                 try
                 {
+                    _logger?.LogInformation(
+                        "TODOデータの検証を開始しました。");
+
                     // TODOデータを読み込んで検証
-                    await todoRepository.GetAllAsync();
+                    var todos =
+                        await todoRepository.GetAllAsync();
+
+                    _logger?.LogInformation(
+                        "TODOデータの検証が完了しました。" +
+                        " TODO件数：{TodoCount}",
+                        todos.Count);
 
                     return true;
                 }
                 catch (JsonException ex)
                 {
-                    Debug.WriteLine(
-                        $"[App] TODOデータ検証エラー：{ex}");
+                    // JSONの内容自体はログに出力しない
+                    _logger?.LogWarning(
+                        "TODOデータの検証に失敗しました。" +
+                        " 例外種別：{ExceptionType}" +
+                        " 行番号：{LineNumber}",
+                        ex.GetType().Name,
+                        ex.LineNumber);
 
-                    // 破損している場合は復旧を確認
+                    // バックアップからの復旧を確認
                     return await ConfirmRestoreAsync(
                         todoRepository,
                         dialogService);
@@ -158,8 +304,9 @@ namespace TodoApp
             }
             catch (UnauthorizedAccessException ex)
             {
-                Debug.WriteLine(
-                    $"[App] アクセス権限エラー：{ex}");
+                _logger?.LogError(
+                    ex,
+                    "TODOデータへのアクセス権限がありません。");
 
                 dialogService.ShowError(
                     "TODOデータへのアクセス権限がありません。\n" +
@@ -171,8 +318,9 @@ namespace TodoApp
             }
             catch (IOException ex)
             {
-                Debug.WriteLine(
-                    $"[App] ファイル操作エラー：{ex}");
+                _logger?.LogError(
+                    ex,
+                    "TODOデータのファイル操作に失敗しました。");
 
                 dialogService.ShowError(
                     "TODOデータのファイル操作に失敗しました。\n" +
@@ -188,17 +336,23 @@ namespace TodoApp
         /// <summary>
         /// バックアップからの復旧を確認する
         /// </summary>
-        private static async Task<bool> ConfirmRestoreAsync(
+        private async Task<bool> ConfirmRestoreAsync(
             ITodoRepository todoRepository,
             IDialogService dialogService)
         {
-            // バックアップの検証と件数取得
+            _logger?.LogInformation(
+                "バックアップファイルの検証を開始しました。");
+
+            // バックアップを検証
             var backupCount =
                 await todoRepository.GetBackupTodoCountAsync();
 
             // 正常なバックアップが存在しない場合
             if (!backupCount.HasValue)
             {
+                _logger?.LogError(
+                    "復旧可能なバックアップが存在しません。");
+
                 dialogService.ShowError(
                     "TODOデータが破損しているか、" +
                     "正常に読み込めません。\n\n" +
@@ -210,6 +364,11 @@ namespace TodoApp
 
                 return false;
             }
+
+            _logger?.LogInformation(
+                "正常なバックアップが見つかりました。" +
+                " TODO件数：{TodoCount}",
+                backupCount.Value);
 
             // 復旧確認ダイアログを表示
             var confirmed = dialogService.ShowConfirmation(
@@ -226,17 +385,29 @@ namespace TodoApp
             // 復旧しない場合
             if (!confirmed)
             {
+                _logger?.LogWarning(
+                    "ユーザーがバックアップからの復旧を" +
+                    "キャンセルしました。");
+
                 return false;
             }
 
             try
             {
+                _logger?.LogWarning(
+                    "バックアップからの復旧を開始しました。");
+
                 // バックアップから復旧
                 await todoRepository.RestoreFromBackupAsync();
 
                 // 復旧後のデータを確認
                 var restoredTodos =
                     await todoRepository.GetAllAsync();
+
+                _logger?.LogInformation(
+                    "バックアップからの復旧が完了しました。" +
+                    " TODO件数：{TodoCount}",
+                    restoredTodos.Count);
 
                 dialogService.ShowInformation(
                     "バックアップからの復旧が完了しました。\n\n" +
@@ -247,8 +418,12 @@ namespace TodoApp
             }
             catch (JsonException ex)
             {
-                Debug.WriteLine(
-                    $"[App] 復旧データ検証エラー：{ex}");
+                _logger?.LogError(
+                    "復旧データの検証に失敗しました。" +
+                    " 例外種別：{ExceptionType}" +
+                    " 行番号：{LineNumber}",
+                    ex.GetType().Name,
+                    ex.LineNumber);
 
                 dialogService.ShowError(
                     "復旧データの検証に失敗しました。\n" +
@@ -259,8 +434,10 @@ namespace TodoApp
             }
             catch (InvalidOperationException ex)
             {
-                Debug.WriteLine(
-                    $"[App] 復旧処理中止：{ex}");
+                _logger?.LogWarning(
+                    ex,
+                    "TODOデータの状態が変化したため、" +
+                    "復旧処理を中止しました。");
 
                 dialogService.ShowError(
                     "TODOデータの状態が変化したため、" +
@@ -273,31 +450,186 @@ namespace TodoApp
         }
 
         /// <summary>
+        /// 未処理例外イベントを登録する
+        /// </summary>
+        private void RegisterExceptionHandlers()
+        {
+            // WPFのUIスレッドで発生した未処理例外
+            DispatcherUnhandledException +=
+                OnDispatcherUnhandledException;
+
+            // アプリケーション全体の未処理例外
+            AppDomain.CurrentDomain.UnhandledException +=
+                OnUnhandledException;
+
+            // 観測されなかったTaskの例外
+            TaskScheduler.UnobservedTaskException +=
+                OnUnobservedTaskException;
+        }
+
+        /// <summary>
+        /// 未処理例外イベントの登録を解除する
+        /// </summary>
+        private void UnregisterExceptionHandlers()
+        {
+            DispatcherUnhandledException -=
+                OnDispatcherUnhandledException;
+
+            AppDomain.CurrentDomain.UnhandledException -=
+                OnUnhandledException;
+
+            TaskScheduler.UnobservedTaskException -=
+                OnUnobservedTaskException;
+        }
+
+        /// <summary>
+        /// UIスレッドで発生した未処理例外
+        /// </summary>
+        private void OnDispatcherUnhandledException(
+            object sender,
+            DispatcherUnhandledExceptionEventArgs e)
+        {
+            // 同じエラー処理の再実行を防止
+            if (_isHandlingFatalError)
+            {
+                return;
+            }
+
+            _isHandlingFatalError = true;
+
+            Log.Fatal(
+                e.Exception,
+                "UIスレッドで未処理例外が発生しました。");
+
+            // WPFの既定処理に代わり、
+            // エラー表示後にアプリを終了する
+            e.Handled = true;
+
+            try
+            {
+                MessageBox.Show(
+                    "予期しないエラーが発生しました。\n\n" +
+                    "データ保護のためアプリケーションを終了します。\n" +
+                    "アプリケーションを再起動してください。",
+                    "システムエラー",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+            finally
+            {
+                Shutdown(-1);
+            }
+        }
+
+        /// <summary>
+        /// アプリケーション全体の未処理例外
+        /// </summary>
+        private static void OnUnhandledException(
+            object sender,
+            UnhandledExceptionEventArgs e)
+        {
+            try
+            {
+                if (e.ExceptionObject is Exception exception)
+                {
+                    Log.Fatal(
+                        exception,
+                        "未処理例外が発生しました。" +
+                        " プロセス終了：{IsTerminating}",
+                        e.IsTerminating);
+                }
+                else
+                {
+                    Log.Fatal(
+                        "詳細を取得できない未処理例外が" +
+                        "発生しました。");
+                }
+            }
+            finally
+            {
+                // 通常の終了処理が実行されない場合に備える
+                if (e.IsTerminating)
+                {
+                    Log.CloseAndFlush();
+                }
+            }
+        }
+
+        /// <summary>
+        /// 観測されなかったTaskの例外
+        /// </summary>
+        private static void OnUnobservedTaskException(
+            object? sender,
+            UnobservedTaskExceptionEventArgs e)
+        {
+            Log.Error(
+                e.Exception,
+                "観測されなかった非同期処理の例外が発生しました。");
+
+            // 例外を確認済みにする
+            e.SetObserved();
+        }
+
+        /// <summary>
         /// アプリケーション終了時の処理
         /// </summary>
         protected override void OnExit(ExitEventArgs e)
         {
-            if (_todoNotificationService is not null)
+            try
             {
-                // TODOの監視を停止
-                _todoNotificationService.Stop();
+                _logger?.LogInformation(
+                    "アプリケーションの終了処理を開始しました。");
 
-                // 通知要求イベントの購読解除
-                _todoNotificationService.NotificationRequested -=
-                    OnNotificationRequested;
+                // 通知監視を停止
+                StopNotificationMonitoring();
 
-                // 通知一覧更新イベントの購読解除
-                _todoNotificationService.NotificationListUpdated -=
-                    OnNotificationListUpdated;
+                // 通知画面を閉じる
+                _notificationWindowService?.Close();
             }
+            catch (Exception ex)
+            {
+                Log.Error(
+                    ex,
+                    "アプリケーションの終了処理中に" +
+                    "エラーが発生しました。");
+            }
+            finally
+            {
+                // 例外イベントの登録を解除
+                UnregisterExceptionHandlers();
 
-            // 通知画面を閉じる
-            _notificationWindowService?.Close();
+                try
+                {
+                    // DIコンテナを破棄
+                    _serviceProvider?.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(
+                        ex,
+                        "DIコンテナの破棄に失敗しました。");
+                }
+                finally
+                {
+                    try
+                    {
+                        // 終了ログを出力
+                        Log.Information(
+                            "アプリケーションを終了しました。" +
+                            " 終了コード：{ExitCode}",
+                            e.ApplicationExitCode);
 
-            // DIコンテナを破棄
-            _serviceProvider?.Dispose();
+                        // ログを書き込んでロガーを破棄
+                        Log.CloseAndFlush();
+                    }
+                    finally
+                    {
+                        Serilog.Debugging.SelfLog.Disable();
 
-            base.OnExit(e);
+                        base.OnExit(e);
+                    }
+                }
+            }
         }
 
         /// <summary>
@@ -306,6 +638,11 @@ namespace TodoApp
         private void OnNotificationRequested(
             IReadOnlyList<Todo> todos)
         {
+            _logger?.LogInformation(
+                "TODO通知要求を受信しました。" +
+                " 通知件数：{TodoCount}",
+                todos.Count);
+
             // 表示中の画面の期限切れ状態を更新
             RefreshOverdueStatuses();
 
@@ -319,6 +656,11 @@ namespace TodoApp
         private void OnNotificationListUpdated(
             IReadOnlyList<Todo> todos)
         {
+            _logger?.LogDebug(
+                "通知対象一覧を更新しました。" +
+                " 通知件数：{TodoCount}",
+                todos.Count);
+
             // 表示中の画面の期限切れ状態を更新
             RefreshOverdueStatuses();
 

@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using Microsoft.Extensions.Logging;
+using System.Text.Json;
 using System.Windows.Threading;
 using TodoApp.Models;
 using TodoApp.Services.Interfaces;
@@ -9,7 +10,8 @@ namespace TodoApp.Services.Implementations
     /// <summary>
     /// TODOの期日通知を管理するサービス
     /// </summary>
-    public class TodoNotificationService : ITodoNotificationService
+    public class TodoNotificationService
+        : ITodoNotificationService
     {
         // TODOサービス
         private readonly ITodoService _todoService;
@@ -17,25 +19,30 @@ namespace TodoApp.Services.Implementations
         // 現在日時の取得
         private readonly TimeProvider _timeProvider;
 
+        // ロガー
+        private readonly ILogger<TodoNotificationService> _logger;
+
         // 定期監視用タイマー
         private readonly DispatcherTimer _timer;
-
 
         // 監視処理が実行中かどうか
         private bool _isChecking;
 
         // 通知済みのTODOと通知種別を管理する
-        private readonly HashSet<NotificationKey> _notifiedTodos = new();
+        private readonly HashSet<NotificationKey>
+            _notifiedTodos = new();
 
         /// <summary>
         /// 通知対象のTODOが存在する場合に発生するイベント
         /// </summary>
-        public event Action<IReadOnlyList<Todo>>? NotificationRequested;
+        public event Action<IReadOnlyList<Todo>>?
+            NotificationRequested;
 
         /// <summary>
         /// 通知対象一覧の更新イベント
         /// </summary>
-        public event Action<IReadOnlyList<Todo>>? NotificationListUpdated;
+        public event Action<IReadOnlyList<Todo>>?
+            NotificationListUpdated;
 
         /// <summary>
         /// コンストラクタ
@@ -43,10 +50,12 @@ namespace TodoApp.Services.Implementations
         public TodoNotificationService(
             ITodoService todoService,
             TimeProvider timeProvider,
-            NotificationSettings notificationSettings)
+            NotificationSettings notificationSettings,
+            ILogger<TodoNotificationService> logger)
         {
             _todoService = todoService;
             _timeProvider = timeProvider;
+            _logger = logger;
 
             // タイマーの初期設定
             _timer = new DispatcherTimer
@@ -57,6 +66,11 @@ namespace TodoApp.Services.Implementations
 
             // タイマーイベントの登録
             _timer.Tick += OnTimerTick;
+
+            _logger.LogDebug(
+                "TODO通知監視サービスを初期化しました。" +
+                " 監視間隔：{IntervalMinutes}分",
+                notificationSettings.MonitoringIntervalMinutes);
         }
 
         /// <summary>
@@ -87,7 +101,9 @@ namespace TodoApp.Services.Implementations
         /// <summary>
         /// タイマーの定期実行処理
         /// </summary>
-        private async void OnTimerTick(object? sender, EventArgs e)
+        private async void OnTimerTick(
+            object? sender,
+            EventArgs e)
         {
             await CheckNotificationTargetsAsync();
         }
@@ -100,6 +116,10 @@ namespace TodoApp.Services.Implementations
             // 監視処理の重複実行を防止
             if (_isChecking)
             {
+                _logger.LogDebug(
+                    "前回の通知監視処理が実行中のため、" +
+                    "今回の監視をスキップしました。");
+
                 return;
             }
 
@@ -108,14 +128,16 @@ namespace TodoApp.Services.Implementations
                 _isChecking = true;
 
                 // 現在日時を取得
-                DateTime now = _timeProvider.GetLocalNow().LocalDateTime;
+                DateTime now =
+                    _timeProvider.GetLocalNow().LocalDateTime;
 
-                Debug.WriteLine(
-                    $"[TodoNotificationService] 監視開始：{now:yyyy/MM/dd HH:mm:ss}");
+                _logger.LogDebug(
+                    "TODO通知対象の確認を開始しました。");
 
                 // 通知対象のTODOを取得
                 var notificationTargetTodos =
-                    await _todoService.GetNotificationTargetTodosAsync(now);
+                    await _todoService
+                        .GetNotificationTargetTodosAsync(now);
 
                 // データ取得中に監視が停止された場合
                 if (!_timer.IsEnabled)
@@ -123,38 +145,59 @@ namespace TodoApp.Services.Implementations
                     return;
                 }
 
-                Debug.WriteLine(
-                    $"[TodoNotificationService] 通知対象：{notificationTargetTodos.Count}件");
+                _logger.LogDebug(
+                    "通知対象のTODOを取得しました。" +
+                    " 件数：{TodoCount}",
+                    notificationTargetTodos.Count);
 
                 // 未通知のキーを取得
                 var newNotificationKeys =
-                    GetNewNotificationKeys(notificationTargetTodos, now);
+                    GetNewNotificationKeys(
+                        notificationTargetTodos,
+                        now);
 
                 // 新しい通知対象が存在しない場合
                 if (newNotificationKeys.Count == 0)
                 {
                     // 表示中の通知画面を更新
-                    NotificationListUpdated?.Invoke(notificationTargetTodos);
+                    NotificationListUpdated?.Invoke(
+                        notificationTargetTodos);
 
                     return;
                 }
 
-                Debug.WriteLine(
-                    $"[TodoNotificationService] 新規通知対象：{newNotificationKeys.Count}件");
+                _logger.LogDebug(
+                    "新しい通知対象を検出しました。" +
+                    " 件数：{NotificationCount}",
+                    newNotificationKeys.Count);
 
                 // 通知要求イベントを発行
-                if (!RaiseNotificationRequested(notificationTargetTodos))
+                if (!RaiseNotificationRequested(
+                    notificationTargetTodos))
                 {
                     return;
                 }
 
                 // 通知履歴を登録
-                RegisterNotificationKeys(newNotificationKeys);
+                RegisterNotificationKeys(
+                    newNotificationKeys);
+            }
+            catch (JsonException ex)
+            {
+                // JSONの内容をログに出力しない
+                _logger.LogError(
+                    "通知監視中にTODOデータの" +
+                    "読み込みエラーが発生しました。" +
+                    " 例外種別：{ExceptionType}" +
+                    " 行番号：{LineNumber}",
+                    ex.GetType().Name,
+                    ex.LineNumber);
             }
             catch (Exception ex)
             {
-                Debug.WriteLine(
-                    $"[TodoNotificationService] 監視エラー：{ex}");
+                _logger.LogError(
+                    ex,
+                    "TODOの通知監視処理に失敗しました。");
             }
             finally
             {
@@ -165,19 +208,19 @@ namespace TodoApp.Services.Implementations
         /// <summary>
         /// まだ通知していないTODOの通知キーを取得する
         /// </summary>
-        /// <param name="todos">通知対象のTODO一覧</param>
-        /// <param name="now">現在日時</param>
-        /// <returns>未通知の通知キー一覧</returns>
-        private IReadOnlyList<NotificationKey> GetNewNotificationKeys(
-            IReadOnlyList<Todo> todos,
-            DateTime now)
+        private IReadOnlyList<NotificationKey>
+            GetNewNotificationKeys(
+                IReadOnlyList<Todo> todos,
+                DateTime now)
         {
             return todos
                 .Select(todo => new NotificationKey(
                     Id: todo.Id,
                     CreatedAt: todo.CreatedAt,
                     DueDate: todo.DueDate,
-                    Type: GetNotificationType(todo.DueDate, now)))
+                    Type: GetNotificationType(
+                        todo.DueDate,
+                        now)))
                 .Where(key => !_notifiedTodos.Contains(key))
                 .ToList();
         }
@@ -185,9 +228,6 @@ namespace TodoApp.Services.Implementations
         /// <summary>
         /// 期日から通知種別を判定する
         /// </summary>
-        /// <param name="dueDate">期日</param>
-        /// <param name="now">現在日時</param>
-        /// <returns>通知種別</returns>
         private static NotificationType GetNotificationType(
             DateTime dueDate,
             DateTime now)
@@ -200,7 +240,6 @@ namespace TodoApp.Services.Implementations
         /// <summary>
         /// 通知済みのキーを通知履歴に登録する
         /// </summary>
-        /// <param name="notificationKeys">通知済みのキー一覧</param>
         private void RegisterNotificationKeys(
             IReadOnlyList<NotificationKey> notificationKeys)
         {
@@ -208,15 +247,18 @@ namespace TodoApp.Services.Implementations
             {
                 _notifiedTodos.Add(key);
 
-                Debug.WriteLine(
-                    $"[TodoNotificationService] 通知登録：ID={key.Id}, 種別={key.Type}");
+                _logger.LogDebug(
+                    "通知履歴を登録しました。" +
+                    " ID：{TodoId}" +
+                    " 通知種別：{NotificationType}",
+                    key.Id,
+                    key.Type);
             }
         }
 
         /// <summary>
         /// 通知要求イベントを発行する
         /// </summary>
-        /// <returns>イベントを発行できた場合はtrue</returns>
         private bool RaiseNotificationRequested(
             IReadOnlyList<Todo> todos)
         {
@@ -225,6 +267,10 @@ namespace TodoApp.Services.Implementations
             // イベントの購読者が存在しない場合
             if (handler is null)
             {
+                _logger.LogWarning(
+                    "通知要求イベントの購読者が" +
+                    "存在しません。");
+
                 return false;
             }
 
