@@ -13,6 +13,9 @@ namespace TodoApp.ViewModels
         private readonly Todo _todo;
         private readonly ITodoService _todoService;
 
+        // 現在日時の取得
+        private readonly TimeProvider _timeProvider;
+
         /// <summary>
         /// Todoの識別ID
         /// </summary>
@@ -42,7 +45,8 @@ namespace TodoApp.ViewModels
         /// 期限切れかどうか
         /// </summary>
         public bool IsOverdue =>
-            !IsCompleted && DueDate <= DateTime.Now;
+            !IsCompleted &&
+            DueDate <= _timeProvider.GetLocalNow().LocalDateTime;
 
         /// <summary>
         /// エラーメッセージ
@@ -50,15 +54,14 @@ namespace TodoApp.ViewModels
         [ObservableProperty]
         private string _errorMessage = string.Empty;
 
-        /// <summary>
-        /// コンストラクタ
-        /// </summary>
         public TodoItemViewModel(
             Todo todo,
-            ITodoService todoService)
+            ITodoService todoService,
+            TimeProvider timeProvider)
         {
             _todo = todo;
             _todoService = todoService;
+            _timeProvider = timeProvider;
         }
 
         /// <summary>

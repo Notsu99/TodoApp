@@ -2,26 +2,36 @@
 using CommunityToolkit.Mvvm.Input;
 using System.Collections.ObjectModel;
 using TodoApp.Services.Interfaces;
+using TodoApp.ViewModels.Interfaces;
 
 namespace TodoApp.ViewModels
 {
     /// <summary>
-    /// Todo一覧画面のViewModel
+    /// TODO一覧画面のViewModel
     /// </summary>
-    public partial class TodoListViewModel : ObservableObject
+    public partial class TodoListViewModel
+        : ObservableObject, IOverdueStatusUpdater
     {
+        // TODOサービス
         private readonly ITodoService _todoService;
+
+        // 画面遷移サービス
         private readonly INavigationService _navigationService;
+
+        // ダイアログサービス
         private readonly IDialogService _dialogService;
+
+        // 現在日時の取得
+        private readonly TimeProvider _timeProvider;
 
         /// <summary>
         /// 選択されている日付
         /// </summary>
         [ObservableProperty]
-        private DateTime _selectedDate = DateTime.Today;
+        private DateTime _selectedDate;
 
         /// <summary>
-        /// Todo一覧
+        /// TODO一覧
         /// </summary>
         public ObservableCollection<TodoItemViewModel> Todos { get; } = new();
 
@@ -37,18 +47,25 @@ namespace TodoApp.ViewModels
         public TodoListViewModel(
             ITodoService todoService,
             INavigationService navigationService,
-            IDialogService dialogService)
+            IDialogService dialogService,
+            TimeProvider timeProvider)
         {
             _todoService = todoService;
             _navigationService = navigationService;
             _dialogService = dialogService;
+            _timeProvider = timeProvider;
+
+            // 選択日付を本日で初期化
+            _selectedDate = _timeProvider.GetLocalNow().Date;
         }
 
         /// <summary>
-        /// 指定された日付のTodo一覧を読み込む
+        /// 指定された日付のTODO一覧を読み込む
         /// </summary>
+        /// <param name="date">選択された日付</param>
         public async Task LoadTodosAsync(DateTime date)
         {
+            // 二重読み込みを防止
             if (IsLoading)
             {
                 return;
@@ -58,7 +75,7 @@ namespace TodoApp.ViewModels
             {
                 IsLoading = true;
 
-                // 指定された日付のTodoを取得
+                // 指定された日付のTODOを取得
                 var todos = await _todoService.GetTodosByDateAsync(date);
 
                 // 選択日付を更新
@@ -67,12 +84,13 @@ namespace TodoApp.ViewModels
                 // 現在の一覧をクリア
                 Todos.Clear();
 
-                // TodoをTodoItemViewModelに変換して追加
+                // TODOをTodoItemViewModelに変換して追加
                 foreach (var todo in todos)
                 {
                     var itemViewModel = new TodoItemViewModel(
                         todo,
-                        _todoService);
+                        _todoService,
+                        _timeProvider);
 
                     Todos.Add(itemViewModel);
                 }
@@ -93,7 +111,7 @@ namespace TodoApp.ViewModels
         }
 
         /// <summary>
-        /// Todo新規登録画面へ遷移する
+        /// TODO新規登録画面へ遷移する
         /// </summary>
         [RelayCommand]
         private void CreateTodo()
@@ -102,9 +120,9 @@ namespace TodoApp.ViewModels
         }
 
         /// <summary>
-        /// Todo編集画面へ遷移する
+        /// TODO編集画面へ遷移する
         /// </summary>
-        /// <param name="item">編集対象のTodo</param>
+        /// <param name="item">編集対象のTODO</param>
         [RelayCommand]
         private async Task EditTodoAsync(TodoItemViewModel? item)
         {
@@ -134,9 +152,9 @@ namespace TodoApp.ViewModels
         }
 
         /// <summary>
-        /// 指定されたTodoを削除する
+        /// 指定されたTODOを削除する
         /// </summary>
-        /// <param name="item">削除対象のTodo</param>
+        /// <param name="item">削除対象のTODO</param>
         [RelayCommand]
         private async Task DeleteTodoAsync(TodoItemViewModel? item)
         {
@@ -159,7 +177,7 @@ namespace TodoApp.ViewModels
 
             try
             {
-                // JSONファイルから削除
+                // TODOを削除
                 await _todoService.DeleteTodoAsync(item.Id);
 
                 // 画面上の一覧から削除

@@ -6,6 +6,7 @@ using TodoApp.Services.Implementations;
 using TodoApp.Services.Interfaces;
 using TodoApp.ViewModels;
 using TodoApp.Views;
+using TodoApp.Settings;
 
 namespace TodoApp.Infrastructure
 {
@@ -20,6 +21,12 @@ namespace TodoApp.Infrastructure
         public static IServiceCollection AddTodoAppServices(
             this IServiceCollection services)
         {
+            // 現在日時の取得
+            services.AddSingleton<TimeProvider>(TimeProvider.System);
+
+            // 通知設定
+            services.AddSingleton<NotificationSettings>();
+
             // Repositoryの登録
             services.AddSingleton<ITodoRepository, JsonTodoRepository>();
 

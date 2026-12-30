@@ -38,14 +38,16 @@ namespace TodoApp.ViewModels
         /// <summary>
         /// コンストラクタ
         /// </summary>
-        public NotificationItemViewModel(Todo todo)
+        /// <param name="todo">通知対象のTODO</param>
+        /// <param name="now">現在日時</param>
+        public NotificationItemViewModel(Todo todo, DateTime now)
         {
             Id = todo.Id;
             Title = todo.Title;
             DueDate = todo.DueDate;
 
             // 残り時間を初期化
-            UpdateRemainingTime(DateTime.Now);
+            UpdateRemainingTime(now);
         }
 
         /// <summary>

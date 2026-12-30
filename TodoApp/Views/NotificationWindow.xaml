@@ -194,7 +194,7 @@
                                FontWeight="SemiBold"
                                Foreground="#1F2937"/>
 
-                    <TextBlock Text="期限切れ、または期日まで2時間以内のTODOをご確認ください。"
+                    <TextBlock Text="{Binding NotificationMessage}"
                                FontSize="13"
                                Foreground="#6B7280"
                                TextWrapping="Wrap"
