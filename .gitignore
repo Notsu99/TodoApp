@@ -13,6 +13,13 @@
 artifacts/
 *.pubxml.user
 
+# Inno Setupの生成物
+/Installer/Output/
+
+# Inno Setupのバックアップファイル
+*.iss.bak
+*.iss~
+
 # ログファイル
 *.log
 
@@ -21,6 +28,17 @@ artifacts/
 
 # TODOアプリのローカルデータ
 todos.json
+
+# TODOデータのバックアップ
+todos.json.bak
+
+# TODOデータの一時ファイル
+todos.json.tmp
+todos.json.tmp.abandoned.*
+todos.json.restore.*.tmp
+
+# TODOデータの破損ファイル
+todos.json.corrupt.*
 
 # Windows
 Thumbs.db
