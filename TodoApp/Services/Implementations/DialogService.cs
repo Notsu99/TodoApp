@@ -1,7 +1,7 @@
 ﻿using System.Windows;
 using TodoApp.Services.Interfaces;
 
-namespace TodoApp.Services.Interfaces
+namespace TodoApp.Services.Implementations
 {
     /// <summary>
     /// WPFのMessageBoxを利用したダイアログ表示サービス
