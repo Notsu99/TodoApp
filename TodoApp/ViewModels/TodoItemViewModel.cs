@@ -54,6 +54,9 @@ namespace TodoApp.ViewModels
         [ObservableProperty]
         private string _errorMessage = string.Empty;
 
+        /// <summary>
+        /// コンストラクタ
+        /// </summary>
         public TodoItemViewModel(
             Todo todo,
             ITodoService todoService,
@@ -78,14 +81,17 @@ namespace TodoApp.ViewModels
                 var newStatus = !IsCompleted;
 
                 // Serviceを利用して完了状態を保存
-                await _todoService.SetCompletedAsync(Id, newStatus);
+                await _todoService.SetCompletedAsync(
+                    Id,
+                    newStatus);
 
                 // 保存成功後にModelを更新
                 _todo.IsCompleted = newStatus;
             }
             catch (Exception)
             {
-                ErrorMessage = "完了状態の更新に失敗しました。";
+                ErrorMessage =
+                    "完了状態の更新に失敗しました。";
             }
             finally
             {
@@ -93,6 +99,15 @@ namespace TodoApp.ViewModels
                 OnPropertyChanged(nameof(IsCompleted));
                 OnPropertyChanged(nameof(IsOverdue));
             }
+        }
+
+        /// <summary>
+        /// 一括削除対象の情報を取得する
+        /// </summary>
+        /// <returns>一括削除対象の情報</returns>
+        public BulkDeleteTarget ToBulkDeleteTarget()
+        {
+            return BulkDeleteTarget.FromTodo(_todo);
         }
 
         /// <summary>
