@@ -11,10 +11,10 @@
              d:DesignWidth="1000"
              Language="ja-JP">
 
-    <!-- この画面で使用する共通スタイル -->
+    <!-- 共通スタイル -->
     <UserControl.Resources>
 
-        <!-- 操作ボタンの共通スタイル -->
+        <!-- 操作ボタン -->
         <Style x:Key="ActionButtonStyle"
                TargetType="Button">
 
@@ -24,6 +24,83 @@
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Foreground" Value="White"/>
+
+        </Style>
+
+        <!-- 削除管理ボタン -->
+        <Style x:Key="BulkDeleteButtonStyle"
+               TargetType="Button">
+
+            <Setter Property="Width" Value="120"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Background" Value="#DC2626"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+
+            <Setter Property="Template">
+
+                <Setter.Value>
+
+                    <ControlTemplate TargetType="Button">
+
+                        <Border x:Name="ButtonBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="6">
+
+                            <ContentPresenter
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"/>
+
+                        </Border>
+
+                        <ControlTemplate.Triggers>
+
+                            <!-- マウスオーバー -->
+                            <Trigger Property="IsMouseOver"
+                                     Value="True">
+
+                                <Setter TargetName="ButtonBorder"
+                                        Property="Background"
+                                        Value="#B91C1C"/>
+
+                            </Trigger>
+
+                            <!-- クリック時 -->
+                            <Trigger Property="IsPressed"
+                                     Value="True">
+
+                                <Setter TargetName="ButtonBorder"
+                                        Property="Background"
+                                        Value="#991B1B"/>
+
+                            </Trigger>
+
+                            <!-- 無効時 -->
+                            <Trigger Property="IsEnabled"
+                                     Value="False">
+
+                                <Setter TargetName="ButtonBorder"
+                                        Property="Background"
+                                        Value="#E5E7EB"/>
+
+                                <Setter Property="Foreground"
+                                        Value="#6B7280"/>
+
+                                <Setter Property="Cursor"
+                                        Value="Arrow"/>
+
+                            </Trigger>
+
+                        </ControlTemplate.Triggers>
+
+                    </ControlTemplate>
+
+                </Setter.Value>
+
+            </Setter>
 
         </Style>
 
@@ -37,8 +114,10 @@
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Height" Value="42"/>
             <Setter Property="BorderThickness" Value="0"/>
+
             <Setter Property="HorizontalContentAlignment"
                     Value="Center"/>
+
             <Setter Property="VerticalContentAlignment"
                     Value="Center"/>
 
@@ -54,7 +133,6 @@
 
             <Style.Triggers>
 
-                <!-- 選択時も文字色を維持 -->
                 <Trigger Property="IsSelected" Value="True">
 
                     <Setter Property="Background"
@@ -86,7 +164,7 @@
 
                 </Trigger>
 
-                <!-- 期限切れの場合 -->
+                <!-- 期限切れ -->
                 <DataTrigger Binding="{Binding IsOverdue}"
                              Value="True">
 
@@ -110,7 +188,7 @@
 
             <Style.Triggers>
 
-                <!-- 期限切れの場合 -->
+                <!-- 期限切れ -->
                 <DataTrigger Binding="{Binding IsOverdue}"
                              Value="True">
 
@@ -122,7 +200,7 @@
 
                 </DataTrigger>
 
-                <!-- 完了している場合 -->
+                <!-- 完了 -->
                 <DataTrigger Binding="{Binding IsCompleted}"
                              Value="True">
 
@@ -151,7 +229,6 @@
 
             <Style.Triggers>
 
-                <!-- 期限切れの場合に表示 -->
                 <DataTrigger Binding="{Binding IsOverdue}"
                              Value="True">
 
@@ -164,7 +241,7 @@
 
         </Style>
 
-        <!-- 期日の表示 -->
+        <!-- 期日 -->
         <Style x:Key="DueDateStyle"
                TargetType="TextBlock">
 
@@ -174,7 +251,6 @@
 
             <Style.Triggers>
 
-                <!-- 期限切れの場合 -->
                 <DataTrigger Binding="{Binding IsOverdue}"
                              Value="True">
 
@@ -183,7 +259,6 @@
 
                 </DataTrigger>
 
-                <!-- 完了している場合 -->
                 <DataTrigger Binding="{Binding IsCompleted}"
                              Value="True">
 
@@ -207,7 +282,8 @@
 
             <Style.Triggers>
 
-                <DataTrigger Binding="{Binding ErrorMessage}"
+                <DataTrigger Binding="{Binding Text,
+                                      RelativeSource={RelativeSource Self}}"
                              Value="">
 
                     <Setter Property="Visibility"
@@ -215,7 +291,8 @@
 
                 </DataTrigger>
 
-                <DataTrigger Binding="{Binding ErrorMessage}"
+                <DataTrigger Binding="{Binding Text,
+                                      RelativeSource={RelativeSource Self}}"
                              Value="{x:Null}">
 
                     <Setter Property="Visibility"
@@ -227,7 +304,10 @@
 
         </Style>
 
-    <Style x:Key="FilterButtonStyle" TargetType="Button">
+        <!-- 絞り込みボタン -->
+        <Style x:Key="FilterButtonStyle"
+               TargetType="Button">
+
             <Setter Property="MinWidth" Value="84"/>
             <Setter Property="Height" Value="34"/>
             <Setter Property="Margin" Value="0,0,8,0"/>
@@ -236,6 +316,7 @@
             <Setter Property="BorderBrush" Value="#D1D5DB"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="Cursor" Value="Hand"/>
+
         </Style>
 
     </UserControl.Resources>
@@ -260,7 +341,6 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- 画面タイトル -->
                 <TextBlock Grid.Column="0"
                            Text="TODO全件一覧"
                            FontSize="24"
@@ -268,7 +348,6 @@
                            Foreground="White"
                            VerticalAlignment="Center"/>
 
-                <!-- カレンダーへ戻るボタン -->
                 <Button Grid.Column="1"
                         Content="カレンダーへ戻る"
                         Command="{Binding BackToCalendarCommand}"
@@ -298,7 +377,7 @@
                     <!-- 絞り込み・検索条件 -->
                     <RowDefinition Height="Auto"/>
 
-                    <!-- 表示件数・一括削除（今後追加） -->
+                    <!-- 表示件数・削除管理 -->
                     <RowDefinition Height="Auto"/>
 
                     <!-- TODO一覧 -->
@@ -306,114 +385,278 @@
 
                 </Grid.RowDefinitions>
 
-                <!-- 状態は即時反映、期日は検索ボタンで反映 -->
-                <StackPanel Grid.Row="0" Margin="0,0,0,12">
+                <!-- 絞り込み・検索条件 -->
+                <StackPanel Grid.Row="0"
+                            Margin="0,0,0,12">
+
+                    <!-- 完了状態の絞り込み -->
                     <WrapPanel>
+
+                        <!-- すべて -->
                         <Button Content="すべて"
                                 Command="{Binding ChangeFilterCommand}"
                                 CommandParameter="{x:Static models:TodoFilterType.All}">
+
                             <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource FilterButtonStyle}">
+
+                                <Style TargetType="Button"
+                                       BasedOn="{StaticResource FilterButtonStyle}">
+
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding SelectedFilter}"
-                                                     Value="{x:Static models:TodoFilterType.All}">
-                                            <Setter Property="Background" Value="#DBEAFE"/>
-                                            <Setter Property="Foreground" Value="#1E40AF"/>
-                                            <Setter Property="BorderBrush" Value="#2563EB"/>
-                                            <Setter Property="FontWeight" Value="Bold"/>
+
+                                        <DataTrigger
+                                            Binding="{Binding SelectedFilter}"
+                                            Value="{x:Static models:TodoFilterType.All}">
+
+                                            <Setter Property="Background"
+                                                    Value="#DBEAFE"/>
+
+                                            <Setter Property="Foreground"
+                                                    Value="#1E40AF"/>
+
+                                            <Setter Property="BorderBrush"
+                                                    Value="#2563EB"/>
+
+                                            <Setter Property="FontWeight"
+                                                    Value="Bold"/>
+
                                         </DataTrigger>
+
                                     </Style.Triggers>
+
                                 </Style>
+
                             </Button.Style>
+
                         </Button>
+
+                        <!-- 未完了 -->
                         <Button Content="未完了"
                                 Command="{Binding ChangeFilterCommand}"
                                 CommandParameter="{x:Static models:TodoFilterType.Incomplete}">
+
                             <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource FilterButtonStyle}">
+
+                                <Style TargetType="Button"
+                                       BasedOn="{StaticResource FilterButtonStyle}">
+
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding SelectedFilter}"
-                                                     Value="{x:Static models:TodoFilterType.Incomplete}">
-                                            <Setter Property="Background" Value="#DBEAFE"/>
-                                            <Setter Property="Foreground" Value="#1E40AF"/>
-                                            <Setter Property="BorderBrush" Value="#2563EB"/>
-                                            <Setter Property="FontWeight" Value="Bold"/>
+
+                                        <DataTrigger
+                                            Binding="{Binding SelectedFilter}"
+                                            Value="{x:Static models:TodoFilterType.Incomplete}">
+
+                                            <Setter Property="Background"
+                                                    Value="#DBEAFE"/>
+
+                                            <Setter Property="Foreground"
+                                                    Value="#1E40AF"/>
+
+                                            <Setter Property="BorderBrush"
+                                                    Value="#2563EB"/>
+
+                                            <Setter Property="FontWeight"
+                                                    Value="Bold"/>
+
                                         </DataTrigger>
+
                                     </Style.Triggers>
+
                                 </Style>
+
                             </Button.Style>
+
                         </Button>
+
+                        <!-- 完了 -->
                         <Button Content="完了"
                                 Command="{Binding ChangeFilterCommand}"
                                 CommandParameter="{x:Static models:TodoFilterType.Completed}">
+
                             <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource FilterButtonStyle}">
+
+                                <Style TargetType="Button"
+                                       BasedOn="{StaticResource FilterButtonStyle}">
+
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding SelectedFilter}"
-                                                     Value="{x:Static models:TodoFilterType.Completed}">
-                                            <Setter Property="Background" Value="#DBEAFE"/>
-                                            <Setter Property="Foreground" Value="#1E40AF"/>
-                                            <Setter Property="BorderBrush" Value="#2563EB"/>
-                                            <Setter Property="FontWeight" Value="Bold"/>
+
+                                        <DataTrigger
+                                            Binding="{Binding SelectedFilter}"
+                                            Value="{x:Static models:TodoFilterType.Completed}">
+
+                                            <Setter Property="Background"
+                                                    Value="#DBEAFE"/>
+
+                                            <Setter Property="Foreground"
+                                                    Value="#1E40AF"/>
+
+                                            <Setter Property="BorderBrush"
+                                                    Value="#2563EB"/>
+
+                                            <Setter Property="FontWeight"
+                                                    Value="Bold"/>
+
                                         </DataTrigger>
+
                                     </Style.Triggers>
+
                                 </Style>
+
                             </Button.Style>
+
                         </Button>
+
                     </WrapPanel>
 
+                    <!-- 期間検索 -->
                     <WrapPanel Margin="0,4,0,0">
+
+                        <!-- 開始日 -->
                         <StackPanel Margin="0,8,12,0">
-                            <TextBlock Text="期日（開始日）" Margin="0,0,0,4"/>
-                            <DatePicker Width="148" Height="34" FontSize="14"
+
+                            <TextBlock Text="期日（開始日）"
+                                       Margin="0,0,0,4"/>
+
+                            <DatePicker Width="148"
+                                        Height="34"
+                                        FontSize="14"
                                         VerticalContentAlignment="Center"
                                         AutomationProperties.Name="開始日"
-                                        SelectedDate="{Binding StartDate, Mode=TwoWay}"/>
+                                        SelectedDate="{Binding StartDate,
+                                                       Mode=TwoWay}"/>
+
                         </StackPanel>
+
+                        <!-- 終了日 -->
                         <StackPanel Margin="0,8,12,0">
-                            <TextBlock Text="期日（終了日）" Margin="0,0,0,4"/>
-                            <DatePicker Width="148" Height="34" FontSize="14"
+
+                            <TextBlock Text="期日（終了日）"
+                                       Margin="0,0,0,4"/>
+
+                            <DatePicker Width="148"
+                                        Height="34"
+                                        FontSize="14"
                                         VerticalContentAlignment="Center"
                                         AutomationProperties.Name="終了日"
-                                        SelectedDate="{Binding EndDate, Mode=TwoWay}"/>
+                                        SelectedDate="{Binding EndDate,
+                                                       Mode=TwoWay}"/>
+
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom"
+
+                        <!-- 検索・クリア -->
+                        <StackPanel Orientation="Horizontal"
+                                    VerticalAlignment="Bottom"
                                     Margin="0,8,0,0">
-                            <Button Content="検索" Command="{Binding SearchCommand}"
+
+                            <Button Content="検索"
+                                    Command="{Binding SearchCommand}"
                                     Style="{StaticResource FilterButtonStyle}"
-                                    Background="#2563EB" Foreground="White" BorderThickness="0"/>
-                            <Button Content="クリア" Command="{Binding ClearFilterCommand}"
+                                    Background="#2563EB"
+                                    Foreground="White"
+                                    BorderThickness="0"/>
+
+                            <Button Content="クリア"
+                                    Command="{Binding ClearFilterCommand}"
                                     Style="{StaticResource FilterButtonStyle}"/>
+
                         </StackPanel>
+
                     </WrapPanel>
+
+                    <!-- 検索期間エラー -->
                     <TextBlock Text="{Binding DateRangeErrorMessage}"
                                Style="{StaticResource ErrorMessageStyle}"/>
+
+                    <!-- 未適用の検索期間がある場合 -->
+                    <TextBlock Text="期間を変更しました。検索ボタンを押して反映してください。"
+                               FontSize="12"
+                               Foreground="#B45309"
+                               TextWrapping="Wrap">
+
+                        <TextBlock.Style>
+
+                            <Style TargetType="TextBlock">
+
+                                <Setter Property="Visibility"
+                                        Value="Collapsed"/>
+
+                                <Setter Property="Margin"
+                                        Value="0,6,0,0"/>
+
+                                <Style.Triggers>
+
+                                    <MultiDataTrigger>
+
+                                        <MultiDataTrigger.Conditions>
+
+                                            <Condition
+                                                Binding="{Binding HasPendingDateChanges}"
+                                                Value="True"/>
+
+                                            <Condition
+                                                Binding="{Binding IsDateRangeValid}"
+                                                Value="True"/>
+
+                                        </MultiDataTrigger.Conditions>
+
+                                        <Setter Property="Visibility"
+                                                Value="Visible"/>
+
+                                    </MultiDataTrigger>
+
+                                </Style.Triggers>
+
+                            </Style>
+
+                        </TextBlock.Style>
+
+                    </TextBlock>
+
                 </StackPanel>
 
-                <!-- 表示件数と全件数 -->
-                <Grid Grid.Row="1" Margin="0,0,0,12">
+                <!-- 表示件数・削除管理 -->
+                <Grid Grid.Row="1"
+                      Margin="0,0,0,12">
+
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" FontSize="16" FontWeight="SemiBold"
-                               Foreground="#1F2937" VerticalAlignment="Center">
+
+                    <!-- 表示件数 -->
+                    <TextBlock Grid.Column="0"
+                               FontSize="16"
+                               FontWeight="SemiBold"
+                               Foreground="#1F2937"
+                               VerticalAlignment="Center"
+                               TextWrapping="Wrap">
+
                         <TextBlock.Text>
-                            <MultiBinding StringFormat="表示件数：{0}件 ／ 全{1}件">
+
+                            <MultiBinding
+                                StringFormat="表示件数：{0}件 ／ 全{1}件">
+
                                 <Binding Path="DisplayedCount"/>
                                 <Binding Path="TotalCount"/>
+
                             </MultiBinding>
+
                         </TextBlock.Text>
+
                     </TextBlock>
 
-                    <!-- 削除管理ボタンを今後追加 -->
+                    <!-- 削除管理ボタン -->
+                    <Button Grid.Column="1"
+                            Content="削除管理"
+                            Command="{Binding OpenBulkDeleteCommand}"
+                            Style="{StaticResource BulkDeleteButtonStyle}"
+                            Margin="12,0,0,0"/>
 
                 </Grid>
 
                 <!-- 一覧表示領域 -->
                 <Grid Grid.Row="2">
 
-                    <!-- TODO全件一覧 -->
                     <DataGrid ItemsSource="{Binding TodosView}"
                               AutoGenerateColumns="False"
                               IsReadOnly="True"
@@ -437,6 +680,27 @@
                               ScrollViewer.VerticalScrollBarVisibility="Auto"
                               ScrollViewer.HorizontalScrollBarVisibility="Auto">
 
+                        <!-- 読み込み中の操作を防止 -->
+                        <DataGrid.Style>
+
+                            <Style TargetType="DataGrid">
+
+                                <Style.Triggers>
+
+                                    <DataTrigger Binding="{Binding IsLoading}"
+                                                 Value="True">
+
+                                        <Setter Property="IsEnabled"
+                                                Value="False"/>
+
+                                    </DataTrigger>
+
+                                </Style.Triggers>
+
+                            </Style>
+
+                        </DataGrid.Style>
+
                         <DataGrid.Columns>
 
                             <!-- 完了チェック -->
@@ -447,12 +711,13 @@
 
                                     <DataTemplate>
 
-                                        <CheckBox IsChecked="{Binding IsCompleted,
-                                                              Mode=OneWay}"
-                                                  Command="{Binding ToggleCompletedCommand}"
-                                                  HorizontalAlignment="Center"
-                                                  VerticalAlignment="Center"
-                                                  Cursor="Hand">
+                                        <CheckBox
+                                            IsChecked="{Binding IsCompleted,
+                                                        Mode=OneWay}"
+                                            Command="{Binding ToggleCompletedCommand}"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            Cursor="Hand">
 
                                             <CheckBox.LayoutTransform>
 
@@ -481,13 +746,14 @@
                                         <StackPanel Margin="10,10"
                                                     VerticalAlignment="Center">
 
-                                            <!-- タイトル -->
-                                            <TextBlock Text="{Binding Title}"
-                                                       ToolTip="{Binding Title}"
-                                                       Style="{StaticResource TodoTitleStyle}"/>
+                                            <TextBlock
+                                                Text="{Binding Title}"
+                                                ToolTip="{Binding Title}"
+                                                Style="{StaticResource TodoTitleStyle}"/>
 
                                             <!-- 期限切れラベル -->
-                                            <Border Style="{StaticResource OverdueLabelStyle}">
+                                            <Border
+                                                Style="{StaticResource OverdueLabelStyle}">
 
                                                 <TextBlock Text="期限切れ"
                                                            Foreground="#B91C1C"
@@ -497,8 +763,9 @@
                                             </Border>
 
                                             <!-- エラーメッセージ -->
-                                            <TextBlock Text="{Binding ErrorMessage}"
-                                                       Style="{StaticResource ErrorMessageStyle}"/>
+                                            <TextBlock
+                                                Text="{Binding ErrorMessage}"
+                                                Style="{StaticResource ErrorMessageStyle}"/>
 
                                         </StackPanel>
 
@@ -519,16 +786,18 @@
                                         <StackPanel VerticalAlignment="Center">
 
                                             <!-- 年月日 -->
-                                            <TextBlock Text="{Binding DueDate,
-                                                              StringFormat={}{0:yyyy/MM/dd}}"
-                                                       Style="{StaticResource DueDateStyle}"/>
+                                            <TextBlock
+                                                Text="{Binding DueDate,
+                                                       StringFormat={}{0:yyyy/MM/dd}}"
+                                                Style="{StaticResource DueDateStyle}"/>
 
                                             <!-- 時刻 -->
-                                            <TextBlock Text="{Binding DueDate,
-                                                              StringFormat={}{0:HH:mm}}"
-                                                       Style="{StaticResource DueDateStyle}"
-                                                       FontWeight="SemiBold"
-                                                       Margin="0,4,0,0"/>
+                                            <TextBlock
+                                                Text="{Binding DueDate,
+                                                       StringFormat={}{0:HH:mm}}"
+                                                Style="{StaticResource DueDateStyle}"
+                                                FontWeight="SemiBold"
+                                                Margin="0,4,0,0"/>
 
                                         </StackPanel>
 
@@ -546,26 +815,29 @@
 
                                     <DataTemplate>
 
-                                        <StackPanel Orientation="Horizontal"
-                                                    HorizontalAlignment="Center"
-                                                    VerticalAlignment="Center">
+                                        <StackPanel
+                                            Orientation="Horizontal"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center">
 
-                                            <!-- 編集ボタン -->
-                                            <Button Content="編集"
-                                                    Style="{StaticResource ActionButtonStyle}"
-                                                    Background="#2563EB"
-                                                    Margin="0,0,8,0"
-                                                    Command="{Binding DataContext.EditTodoCommand,
-                                                              RelativeSource={RelativeSource AncestorType={x:Type DataGrid}}}"
-                                                    CommandParameter="{Binding}"/>
+                                            <!-- 編集 -->
+                                            <Button
+                                                Content="編集"
+                                                Style="{StaticResource ActionButtonStyle}"
+                                                Background="#2563EB"
+                                                Margin="0,0,8,0"
+                                                Command="{Binding DataContext.EditTodoCommand,
+                                                          RelativeSource={RelativeSource AncestorType={x:Type DataGrid}}}"
+                                                CommandParameter="{Binding}"/>
 
-                                            <!-- 削除ボタン -->
-                                            <Button Content="削除"
-                                                    Style="{StaticResource ActionButtonStyle}"
-                                                    Background="#DC2626"
-                                                    Command="{Binding DataContext.DeleteTodoCommand,
-                                                              RelativeSource={RelativeSource AncestorType={x:Type DataGrid}}}"
-                                                    CommandParameter="{Binding}"/>
+                                            <!-- 個別削除 -->
+                                            <Button
+                                                Content="削除"
+                                                Style="{StaticResource ActionButtonStyle}"
+                                                Background="#DC2626"
+                                                Command="{Binding DataContext.DeleteTodoCommand,
+                                                          RelativeSource={RelativeSource AncestorType={x:Type DataGrid}}}"
+                                                CommandParameter="{Binding}"/>
 
                                         </StackPanel>
 
@@ -600,11 +872,13 @@
 
                                         <MultiDataTrigger.Conditions>
 
-                                            <Condition Binding="{Binding DisplayedCount}"
-                                                       Value="0"/>
+                                            <Condition
+                                                Binding="{Binding DisplayedCount}"
+                                                Value="0"/>
 
-                                            <Condition Binding="{Binding IsLoading}"
-                                                       Value="False"/>
+                                            <Condition
+                                                Binding="{Binding IsLoading}"
+                                                Value="False"/>
 
                                         </MultiDataTrigger.Conditions>
 
@@ -621,7 +895,7 @@
 
                     </TextBlock>
 
-                    <!-- 読み込み中の表示 -->
+                    <!-- 読み込み中 -->
                     <TextBlock Text="読み込み中..."
                                FontSize="18"
                                Foreground="#6B7280"
@@ -638,8 +912,9 @@
 
                                 <Style.Triggers>
 
-                                    <DataTrigger Binding="{Binding IsLoading}"
-                                                 Value="True">
+                                    <DataTrigger
+                                        Binding="{Binding IsLoading}"
+                                        Value="True">
 
                                         <Setter Property="Visibility"
                                                 Value="Visible"/>

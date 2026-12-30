@@ -1,12 +1,11 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
-using TodoApp.Infrastructure;
 using TodoApp.Repositories.Implementations;
 using TodoApp.Repositories.Interfaces;
 using TodoApp.Services.Implementations;
 using TodoApp.Services.Interfaces;
+using TodoApp.Settings;
 using TodoApp.ViewModels;
 using TodoApp.Views;
-using TodoApp.Settings;
 
 namespace TodoApp.Infrastructure
 {
@@ -22,29 +21,51 @@ namespace TodoApp.Infrastructure
             this IServiceCollection services)
         {
             // 現在日時の取得
-            services.AddSingleton<TimeProvider>(TimeProvider.System);
+            services.AddSingleton<TimeProvider>(
+                TimeProvider.System);
 
             // 通知設定
             services.AddSingleton<NotificationSettings>();
 
             // Repositoryの登録
-            services.AddSingleton<ITodoRepository, JsonTodoRepository>();
+            services.AddSingleton<
+                ITodoRepository,
+                JsonTodoRepository>();
 
             // TODOサービス
-            services.AddSingleton<ITodoService, TodoService>();
+            services.AddSingleton<
+                ITodoService,
+                TodoService>();
 
             // TODO通知監視サービス
-            services.AddSingleton<ITodoNotificationService, TodoNotificationService>();
+            services.AddSingleton<
+                ITodoNotificationService,
+                TodoNotificationService>();
 
             // 通知画面管理サービス
-            services.AddSingleton<INotificationWindowService, NotificationWindowService>();
+            services.AddSingleton<
+                INotificationWindowService,
+                NotificationWindowService>();
 
-            services.AddSingleton<INavigationService, NavigationService>();
-            services.AddSingleton<IDialogService, DialogService>();
+            // 一括削除画面管理サービス
+            services.AddSingleton<
+                IBulkDeleteWindowService,
+                BulkDeleteWindowService>();
+
+            // 画面遷移サービス
+            services.AddSingleton<
+                INavigationService,
+                NavigationService>();
+
+            // ダイアログサービス
+            services.AddSingleton<
+                IDialogService,
+                DialogService>();
 
             // ViewModelの登録
             services.AddSingleton<MainViewModel>();
             services.AddSingleton<CalendarViewModel>();
+
             services.AddTransient<TodoListViewModel>();
             services.AddTransient<AllTodosViewModel>();
             services.AddTransient<TodoEditViewModel>();
@@ -52,28 +73,53 @@ namespace TodoApp.Infrastructure
             // 通知画面ViewModel
             services.AddTransient<NotificationViewModel>();
 
-            // ViewModel Factoryの登録
-            services.AddSingleton<Func<CalendarViewModel>>(provider =>
-                () => provider.GetRequiredService<CalendarViewModel>());
+            // 一括削除画面ViewModel
+            services.AddTransient<BulkDeleteViewModel>();
 
-            services.AddSingleton<Func<TodoListViewModel>>(provider =>
-                () => provider.GetRequiredService<TodoListViewModel>());
+            // カレンダー画面ViewModel生成用ファクトリ
+            services.AddSingleton<Func<CalendarViewModel>>(
+                provider =>
+                    () => provider
+                        .GetRequiredService<CalendarViewModel>());
 
-            services.AddSingleton<Func<AllTodosViewModel>>(provider =>
-                () => provider.GetRequiredService<AllTodosViewModel>());
+            // TODO一覧画面ViewModel生成用ファクトリ
+            services.AddSingleton<Func<TodoListViewModel>>(
+                provider =>
+                    () => provider
+                        .GetRequiredService<TodoListViewModel>());
 
-            services.AddSingleton<Func<TodoEditViewModel>>(provider =>
-                () => provider.GetRequiredService<TodoEditViewModel>());
+            // TODO全件一覧画面ViewModel生成用ファクトリ
+            services.AddSingleton<Func<AllTodosViewModel>>(
+                provider =>
+                    () => provider
+                        .GetRequiredService<AllTodosViewModel>());
+
+            // TODO登録・編集画面ViewModel生成用ファクトリ
+            services.AddSingleton<Func<TodoEditViewModel>>(
+                provider =>
+                    () => provider
+                        .GetRequiredService<TodoEditViewModel>());
 
             // 通知画面生成用ファクトリ
-            services.AddSingleton<Func<NotificationWindow>>(provider =>
-                () => provider.GetRequiredService<NotificationWindow>());
+            services.AddSingleton<Func<NotificationWindow>>(
+                provider =>
+                    () => provider
+                        .GetRequiredService<NotificationWindow>());
 
-            // Viewの登録
+            // 一括削除画面生成用ファクトリ
+            services.AddSingleton<Func<BulkDeleteWindow>>(
+                provider =>
+                    () => provider
+                        .GetRequiredService<BulkDeleteWindow>());
+
+            // メインウィンドウ
             services.AddSingleton<MainWindow>();
 
             // 通知画面
             services.AddTransient<NotificationWindow>();
+
+            // 一括削除画面
+            services.AddTransient<BulkDeleteWindow>();
 
             return services;
         }
