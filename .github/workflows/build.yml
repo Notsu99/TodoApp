@@ -1,0 +1,118 @@
+# ============================================================
+# TodoApp 自動ビルド
+# ============================================================
+
+name: TodoApp Build
+
+# ============================================================
+# 実行タイミング
+# ============================================================
+
+on:
+  # mainブランチへのプルリクエスト
+  pull_request:
+    branches:
+      - main
+
+  # mainブランチへのPush・マージ
+  push:
+    branches:
+      - main
+
+  # GitHub Actions画面からの手動実行
+  workflow_dispatch:
+
+# ============================================================
+# GitHubへのアクセス権限
+# ============================================================
+
+permissions:
+  contents: read
+
+# ============================================================
+# 同じブランチでの重複実行を制御
+# ============================================================
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# ============================================================
+# 環境変数
+# ============================================================
+
+env:
+  DOTNET_VERSION: '10.0.x'
+  PROJECT_PATH: 'TodoApp/TodoApp.csproj'
+  BUILD_CONFIGURATION: 'Release'
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+
+# ============================================================
+# ジョブ定義
+# ============================================================
+
+jobs:
+  build:
+    name: Build TodoApp
+
+    # Windows環境で実行
+    runs-on: windows-2025
+
+    # タイムアウト時間
+    timeout-minutes: 15
+
+    steps:
+
+      # ------------------------------------------------------
+      # 1. ソースコードを取得
+      # ------------------------------------------------------
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # ------------------------------------------------------
+      # 2. .NET SDKをセットアップ
+      # ------------------------------------------------------
+
+      - name: Setup .NET SDK
+        id: setup-dotnet
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      # ------------------------------------------------------
+      # 3. 使用する.NET SDKを指定
+      # ------------------------------------------------------
+
+      - name: Select .NET SDK
+        shell: pwsh
+        run: |
+          dotnet new globaljson --sdk-version "${{ steps.setup-dotnet.outputs.dotnet-version }}" --roll-forward latestPatch --force
+
+      # ------------------------------------------------------
+      # 4. .NETの環境情報を確認
+      # ------------------------------------------------------
+
+      - name: Show .NET information
+        run: dotnet --info
+
+      # ------------------------------------------------------
+      # 5. NuGetパッケージを復元
+      # ------------------------------------------------------
+
+      - name: Restore NuGet packages
+        run: dotnet restore "${{ env.PROJECT_PATH }}"
+
+      # ------------------------------------------------------
+      # 6. Releaseビルド
+      # ------------------------------------------------------
+
+      - name: Build application
+        run: >
+          dotnet build
+          "${{ env.PROJECT_PATH }}"
+          --configuration "${{ env.BUILD_CONFIGURATION }}"
+          --no-restore
