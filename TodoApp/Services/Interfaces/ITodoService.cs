@@ -13,6 +13,12 @@ namespace TodoApp.Services.Interfaces
         Task<IReadOnlyList<Todo>> GetTodosByDateAsync(DateTime date);
 
         /// <summary>
+        /// すべてのTODOを期日の昇順で取得する
+        /// </summary>
+        /// <returns>すべてのTODO一覧</returns>
+        Task<IReadOnlyList<Todo>> GetAllTodosAsync();
+
+        /// <summary>
         /// IDに一致するTodoを取得する
         /// </summary>
         Task<Todo?> GetTodoByIdAsync(int id);

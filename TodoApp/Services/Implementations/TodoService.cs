@@ -46,6 +46,22 @@ namespace TodoApp.Services.Implementations
         }
 
         /// <summary>
+        /// すべてのTODOを期日の昇順で取得する
+        /// </summary>
+        /// <returns>すべてのTODO一覧</returns>
+        public async Task<IReadOnlyList<Todo>> GetAllTodosAsync()
+        {
+            // すべてのTODOを取得
+            var todos = await _todoRepository.GetAllAsync();
+
+            // 期日の昇順で並び替える
+            return todos
+                .OrderBy(todo => todo.DueDate)
+                .ThenBy(todo => todo.Id)
+                .ToList();
+        }
+
+        /// <summary>
         /// IDに一致するTodoを取得する
         /// </summary>
         public Task<Todo?> GetTodoByIdAsync(int id)

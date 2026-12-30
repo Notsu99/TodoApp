@@ -12,9 +12,14 @@
             <views:CalendarView />
         </DataTemplate>
 
-        <!-- Todo一覧画面 -->
+        <!-- TODO一覧画面 -->
         <DataTemplate DataType="{x:Type vm:TodoListViewModel}">
             <views:TodoListView />
+        </DataTemplate>
+
+        <!-- TODO全件一覧画面 -->
+        <DataTemplate DataType="{x:Type vm:AllTodosViewModel}">
+            <views:AllTodosView />
         </DataTemplate>
 
         <!-- TODO登録・編集画面 -->

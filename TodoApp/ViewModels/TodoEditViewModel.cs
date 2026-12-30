@@ -321,14 +321,14 @@ namespace TodoApp.ViewModels
         }
 
         /// <summary>
-        /// Todo一覧画面へ戻る
+        /// 遷移元のTODO一覧画面へ戻る
         /// </summary>
         private async Task ReturnToListAsync()
         {
             try
             {
                 await _navigationService
-                    .NavigateToTodoListAsync(_returnDate);
+                    .ReturnToTodoListAsync(_returnDate);
             }
             catch (Exception)
             {
