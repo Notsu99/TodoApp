@@ -3,6 +3,7 @@ using System.Windows.Threading;
 using TodoApp.Models;
 using TodoApp.Services.Interfaces;
 using TodoApp.Views;
+using TodoApp.Settings;
 
 namespace TodoApp.Services.Implementations
 {
@@ -20,21 +21,20 @@ namespace TodoApp.Services.Implementations
         // 残り時間更新用タイマー
         private readonly DispatcherTimer _remainingTimeTimer;
 
-        // 残り時間の更新間隔（秒）
-        private const int UpdateIntervalSeconds = 30;
-
         /// <summary>
         /// コンストラクタ
         /// </summary>
         public NotificationWindowService(
-            Func<NotificationWindow> windowFactory)
+            Func<NotificationWindow> windowFactory,
+            NotificationSettings notificationSettings)
         {
             _windowFactory = windowFactory;
 
             // タイマーの初期設定
             _remainingTimeTimer = new DispatcherTimer
             {
-                Interval = TimeSpan.FromSeconds(UpdateIntervalSeconds)
+                Interval = TimeSpan.FromSeconds(
+                    notificationSettings.UpdateIntervalSeconds)
             };
 
             // タイマーイベントの登録

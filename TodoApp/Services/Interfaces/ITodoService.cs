@@ -38,9 +38,10 @@ namespace TodoApp.Services.Interfaces
         Task SetCompletedAsync(int id, bool isCompleted);
 
         /// <summary>
-        /// 指定した現在時刻から2時間以内に期日を迎える
-        /// 未完了のTodo一覧を取得する
+        /// 期限切れおよび通知対象期間内の未完了Todoを取得する
         /// </summary>
-        Task<IReadOnlyList<Todo>> GetUpcomingTodosAsync(DateTime now);
+        /// <param name="now">現在日時</param>
+        /// <returns>通知対象のTodo一覧</returns>
+        Task<IReadOnlyList<Todo>> GetNotificationTargetTodosAsync(DateTime now);
     }
 }

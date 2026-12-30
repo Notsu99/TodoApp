@@ -11,20 +11,24 @@ namespace TodoApp.ViewModels
     /// </summary>
     public partial class CalendarViewModel : ObservableObject
     {
+        // 画面遷移サービス
         private readonly INavigationService _navigationService;
+
+        // 現在日時の取得
+        private readonly TimeProvider _timeProvider;
 
         /// <summary>
         /// カレンダーで選択している日付
         /// </summary>
         [ObservableProperty]
         [NotifyCanExecuteChangedFor(nameof(OpenTodoListCommand))]
-        private DateTime? _selectedDate = DateTime.Today;
+        private DateTime? _selectedDate;
 
         /// <summary>
         /// カレンダーに表示している日付
         /// </summary>
         [ObservableProperty]
-        private DateTime _displayDate = DateTime.Today;
+        private DateTime _displayDate;
 
         /// <summary>
         /// エラーメッセージ
@@ -35,9 +39,15 @@ namespace TodoApp.ViewModels
         /// <summary>
         /// コンストラクタ
         /// </summary>
-        public CalendarViewModel(INavigationService navigationService)
+        public CalendarViewModel(
+            INavigationService navigationService,
+            TimeProvider timeProvider)
         {
             _navigationService = navigationService;
+            _timeProvider = timeProvider;
+
+            // カレンダーの初期日付を本日に設定
+            SelectToday();
         }
 
         /// <summary>
@@ -46,14 +56,15 @@ namespace TodoApp.ViewModels
         [RelayCommand]
         private void SelectToday()
         {
-            var today = DateTime.Today;
+            // 本日の日付を取得
+            var today = _timeProvider.GetLocalNow().Date;
 
             SelectedDate = today;
             DisplayDate = today;
         }
 
         /// <summary>
-        /// Todo一覧画面へ遷移できるか判定する
+        /// TODO一覧画面へ遷移できるか判定する
         /// </summary>
         private bool CanOpenTodoList()
         {
@@ -61,7 +72,7 @@ namespace TodoApp.ViewModels
         }
 
         /// <summary>
-        /// Todo一覧画面へ遷移する
+        /// TODO一覧画面へ遷移する
         /// </summary>
         [RelayCommand(CanExecute = nameof(CanOpenTodoList))]
         private async Task OpenTodoListAsync()

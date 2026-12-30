@@ -1,6 +1,7 @@
 ﻿using TodoApp.Models;
 using TodoApp.Repositories.Interfaces;
 using TodoApp.Services.Interfaces;
+using TodoApp.Settings;
 
 namespace TodoApp.Services.Implementations
 {
@@ -11,15 +12,23 @@ namespace TodoApp.Services.Implementations
     {
         private readonly ITodoRepository _todoRepository;
 
-        // 通知する期日までの時間
-        private const int ReminderHours = 2;
+        // 現在日時の取得
+        private readonly TimeProvider _timeProvider;
+
+        // 通知設定
+        private readonly NotificationSettings _notificationSettings;
 
         /// <summary>
         /// コンストラクタ
         /// </summary>
-        public TodoService(ITodoRepository todoRepository)
+        public TodoService(
+            ITodoRepository todoRepository,
+            TimeProvider timeProvider,
+            NotificationSettings notificationSettings)
         {
             _todoRepository = todoRepository;
+            _timeProvider = timeProvider;
+            _notificationSettings = notificationSettings;
         }
 
         /// <summary>
@@ -51,7 +60,7 @@ namespace TodoApp.Services.Implementations
         {
             ValidateTodo(todo);
 
-            var now = DateTime.Now;
+            var now = _timeProvider.GetLocalNow().LocalDateTime;
 
             todo.Title = todo.Title.Trim();
             todo.CreatedAt = now;
@@ -73,7 +82,7 @@ namespace TodoApp.Services.Implementations
             existingTodo.Title = todo.Title.Trim();
             existingTodo.Description = todo.Description;
             existingTodo.DueDate = todo.DueDate;
-            existingTodo.UpdatedAt = DateTime.Now;
+            existingTodo.UpdatedAt = _timeProvider.GetLocalNow().LocalDateTime;
 
             await _todoRepository.UpdateAsync(existingTodo);
         }
@@ -101,20 +110,22 @@ namespace TodoApp.Services.Implementations
             }
 
             todo.IsCompleted = isCompleted;
-            todo.UpdatedAt = DateTime.Now;
+            todo.UpdatedAt = _timeProvider.GetLocalNow().LocalDateTime;
 
             await _todoRepository.UpdateAsync(todo);
         }
 
         /// <summary>
-        /// 期限切れおよび期日まで2時間以内の未完了Todoを取得する
+        /// 期限切れおよび通知対象期間内の未完了Todoを取得する
         /// </summary>
-        public async Task<IReadOnlyList<Todo>> GetUpcomingTodosAsync(
+        /// <param name="now">現在日時</param>
+        /// <returns>通知対象のTodo一覧</returns>
+        public async Task<IReadOnlyList<Todo>> GetNotificationTargetTodosAsync(
             DateTime now)
         {
             var todos = await _todoRepository.GetAllAsync();
 
-            var limit = now.AddHours(ReminderHours);
+            var limit = now.AddHours(_notificationSettings.ReminderHours);
 
             return todos
                 .Where(todo =>

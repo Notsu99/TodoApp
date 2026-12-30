@@ -3,7 +3,7 @@ using System.Windows;
 using TodoApp.Infrastructure;
 using TodoApp.Models;
 using TodoApp.Services.Interfaces;
-using TodoApp.ViewModels;
+using TodoApp.ViewModels.Interfaces;
 
 namespace TodoApp
 {
@@ -110,8 +110,8 @@ namespace TodoApp
         private void OnNotificationRequested(
             IReadOnlyList<Todo> todos)
         {
-            // TODO一覧の期限切れ状態を更新
-            RefreshTodoListOverdueStatuses();
+            // 表示中の画面の期限切れ状態を更新
+            RefreshOverdueStatuses();
 
             // 通知画面を表示または更新
             _notificationWindowService?.ShowOrUpdate(todos);
@@ -123,23 +123,23 @@ namespace TodoApp
         private void OnNotificationListUpdated(
             IReadOnlyList<Todo> todos)
         {
-            // TODO一覧の期限切れ状態を更新
-            RefreshTodoListOverdueStatuses();
+            // 表示中の画面の期限切れ状態を更新
+            RefreshOverdueStatuses();
 
             // 表示中の通知画面を更新
             _notificationWindowService?.UpdateIfOpen(todos);
         }
 
         /// <summary>
-        /// 表示中のTODO一覧の期限切れ状態を更新する
+        /// 表示中の画面の期限切れ状態を更新する
         /// </summary>
-        private void RefreshTodoListOverdueStatuses()
+        private void RefreshOverdueStatuses()
         {
-            // 現在の画面がTODO一覧の場合のみ更新
+            // 期限切れ状態の更新に対応している画面のみ更新
             if (_navigationService?.CurrentViewModel
-                is TodoListViewModel todoListViewModel)
+                is IOverdueStatusUpdater updater)
             {
-                todoListViewModel.RefreshOverdueStatuses();
+                updater.RefreshOverdueStatuses();
             }
         }
     }
