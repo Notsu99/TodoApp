@@ -10,6 +10,26 @@
              d:DesignWidth="1000"
              Language="ja-JP">
 
+    <!-- この画面で使用する共通スタイル -->
+    <UserControl.Resources>
+
+        <!-- 操作ボタンの共通スタイル -->
+        <Style x:Key="CalendarActionButtonStyle"
+               TargetType="Button">
+
+            <Setter Property="Height" Value="48"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+
+        </Style>
+
+    </UserControl.Resources>
+
+    <!-- 画面全体 -->
     <Grid Background="#F3F4F6">
 
         <Grid.RowDefinitions>
@@ -83,34 +103,60 @@
                            Margin="0,8,0,12"/>
 
                 <!-- 操作ボタン -->
-                <StackPanel Grid.Row="3"
-                            Orientation="Horizontal"
-                            HorizontalAlignment="Center">
+                <Grid Grid.Row="3"
+                      MaxWidth="522"
+                      HorizontalAlignment="Stretch">
 
-                    <Button Content="今日"
+                    <Grid.ColumnDefinitions>
+
+                        <!-- 今日 -->
+                        <ColumnDefinition Width="130*"/>
+
+                        <!-- 余白 -->
+                        <ColumnDefinition Width="16"/>
+
+                        <!-- 日付別TODO一覧 -->
+                        <ColumnDefinition Width="180*"/>
+
+                        <!-- 余白 -->
+                        <ColumnDefinition Width="16"/>
+
+                        <!-- TODO全件一覧 -->
+                        <ColumnDefinition Width="180*"/>
+
+                    </Grid.ColumnDefinitions>
+
+                    <!-- 今日ボタン -->
+                    <Button Grid.Column="0"
+                            Content="今日"
                             Command="{Binding SelectTodayCommand}"
-                            Width="130"
-                            Height="48"
-                            Margin="0,0,16,0"
-                            FontSize="16"
-                            FontWeight="SemiBold"
+                            Style="{StaticResource CalendarActionButtonStyle}"
                             Background="#E5E7EB"
                             Foreground="#1F2937"
-                            BorderThickness="0"
-                            Cursor="Hand"/>
+                            ToolTip="今日の日付に戻ります"/>
 
-                    <Button Content="TODO一覧へ"
+                    <!-- 日付別TODO一覧ボタン -->
+                    <Button Grid.Column="2"
+                            Content="TODO一覧へ"
                             Command="{Binding OpenTodoListCommand}"
-                            Width="180"
-                            Height="48"
-                            FontSize="16"
-                            FontWeight="SemiBold"
+                            Style="{StaticResource CalendarActionButtonStyle}"
                             Background="#2563EB"
                             Foreground="White"
-                            BorderThickness="0"
-                            Cursor="Hand"/>
+                            ToolTip="選択した日付のTODO一覧を表示します"/>
 
-                </StackPanel>
+                    <!-- TODO全件一覧ボタン -->
+                    <Button Grid.Column="4"
+                            Content="すべてのTODO"
+                            Command="{Binding OpenAllTodosCommand}"
+                            Style="{StaticResource CalendarActionButtonStyle}"
+                            Background="#EFF6FF"
+                            Foreground="#2563EB"
+                            BorderBrush="#2563EB"
+                            BorderThickness="1"
+                            ToolTip="すべてのTODOを表示します"/>
+
+                </Grid>
+
                 <!-- エラーメッセージ -->
                 <TextBlock Grid.Row="4"
                            Text="{Binding ErrorMessage}"
@@ -124,15 +170,16 @@
 
                         <Style TargetType="TextBlock">
 
-                            <Setter Property="Margin" Value="0,10,0,0"/>
+                            <Setter Property="Margin"
+                                    Value="0,10,0,0"/>
 
                             <Style.Triggers>
 
                                 <DataTrigger Binding="{Binding ErrorMessage}"
-                             Value="">
+                                             Value="">
 
                                     <Setter Property="Visibility"
-                            Value="Collapsed"/>
+                                            Value="Collapsed"/>
 
                                 </DataTrigger>
 

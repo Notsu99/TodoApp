@@ -46,6 +46,7 @@ namespace TodoApp.Infrastructure
             services.AddSingleton<MainViewModel>();
             services.AddSingleton<CalendarViewModel>();
             services.AddTransient<TodoListViewModel>();
+            services.AddTransient<AllTodosViewModel>();
             services.AddTransient<TodoEditViewModel>();
 
             // 通知画面ViewModel
@@ -57,6 +58,9 @@ namespace TodoApp.Infrastructure
 
             services.AddSingleton<Func<TodoListViewModel>>(provider =>
                 () => provider.GetRequiredService<TodoListViewModel>());
+
+            services.AddSingleton<Func<AllTodosViewModel>>(provider =>
+                () => provider.GetRequiredService<AllTodosViewModel>());
 
             services.AddSingleton<Func<TodoEditViewModel>>(provider =>
                 () => provider.GetRequiredService<TodoEditViewModel>());

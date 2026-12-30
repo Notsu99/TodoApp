@@ -72,7 +72,7 @@ namespace TodoApp.ViewModels
         }
 
         /// <summary>
-        /// TODO一覧画面へ遷移する
+        /// 日付別TODO一覧画面へ遷移する
         /// </summary>
         [RelayCommand(CanExecute = nameof(CanOpenTodoList))]
         private async Task OpenTodoListAsync()
@@ -82,24 +82,48 @@ namespace TodoApp.ViewModels
                 return;
             }
 
+            await ExecuteNavigationAsync(
+                () => _navigationService
+                    .NavigateToTodoListAsync(selectedDate));
+        }
+
+        /// <summary>
+        /// TODO全件一覧画面へ遷移する
+        /// </summary>
+        [RelayCommand]
+        private async Task OpenAllTodosAsync()
+        {
+            await ExecuteNavigationAsync(
+                _navigationService.NavigateToAllTodosAsync);
+        }
+
+        /// <summary>
+        /// 画面遷移処理と例外処理を共通化する
+        /// </summary>
+        /// <param name="navigationAction">画面遷移処理</param>
+        private async Task ExecuteNavigationAsync(
+            Func<Task> navigationAction)
+        {
             ErrorMessage = string.Empty;
 
             try
             {
-                await _navigationService
-                    .NavigateToTodoListAsync(selectedDate);
+                await navigationAction();
             }
             catch (JsonException)
             {
-                ErrorMessage = "TODOデータの形式が正しくありません。";
+                ErrorMessage =
+                    "TODOデータの形式が正しくありません。";
             }
             catch (IOException)
             {
-                ErrorMessage = "TODOデータの読み込みに失敗しました。";
+                ErrorMessage =
+                    "TODOデータの読み込みに失敗しました。";
             }
             catch (UnauthorizedAccessException)
             {
-                ErrorMessage = "TODOデータへのアクセス権限がありません。";
+                ErrorMessage =
+                    "TODOデータへのアクセス権限がありません。";
             }
         }
     }
