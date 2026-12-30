@@ -15,6 +15,9 @@ namespace TodoApp.ViewModels
         private readonly INavigationService _navigationService;
         private readonly IDialogService _dialogService;
 
+        // 現在日時の取得
+        private readonly TimeProvider _timeProvider;
+
         // 初期時刻
         private const int DefaultHour = 9;
         private const int DefaultMinute = 0;
@@ -75,6 +78,7 @@ namespace TodoApp.ViewModels
         [ObservableProperty]
         [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
         [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
+        [NotifyCanExecuteChangedFor(nameof(SetCurrentTimeCommand))]
         [NotifyPropertyChangedFor(nameof(CanEdit))]
         private bool _isBusy;
 
@@ -83,6 +87,7 @@ namespace TodoApp.ViewModels
         /// </summary>
         [ObservableProperty]
         [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+        [NotifyCanExecuteChangedFor(nameof(SetCurrentTimeCommand))]
         [NotifyPropertyChangedFor(nameof(CanEdit))]
         [NotifyPropertyChangedFor(nameof(CancelButtonText))]
         private bool _isSaved;
@@ -133,11 +138,13 @@ namespace TodoApp.ViewModels
         public TodoEditViewModel(
             ITodoService todoService,
             INavigationService navigationService,
-            IDialogService dialogService)
+            IDialogService dialogService,
+            TimeProvider timeProvider)
         {
             _todoService = todoService;
             _navigationService = navigationService;
             _dialogService = dialogService;
+            _timeProvider = timeProvider;
 
             // 入力エラーの変更時に保存ボタンの実行可否を更新
             ErrorsChanged += (_, _) =>
@@ -206,6 +213,20 @@ namespace TodoApp.ViewModels
         private bool CanCancel()
         {
             return !IsBusy;
+        }
+
+        /// <summary>
+        /// 時刻の入力欄に現在時刻を設定する
+        /// </summary>
+        [RelayCommand(CanExecute = nameof(CanEdit))]
+        private void SetCurrentTime()
+        {
+            // 現在日時を取得
+            var now = _timeProvider.GetLocalNow();
+
+            // 現在の時・分を設定
+            SelectedHour = now.Hour;
+            SelectedMinute = now.Minute;
         }
 
         /// <summary>

@@ -60,6 +60,23 @@
 
         </Style>
 
+        <!-- 現在時刻ボタン -->
+        <Style x:Key="CurrentTimeButtonStyle"
+               TargetType="Button">
+
+            <Setter Property="Width" Value="110"/>
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="#2563EB"/>
+            <Setter Property="Background" Value="#EFF6FF"/>
+            <Setter Property="BorderBrush" Value="#2563EB"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+
+        </Style>
+
         <!-- 操作ボタン -->
         <Style x:Key="ActionButtonStyle"
                TargetType="Button">
@@ -75,6 +92,7 @@
 
     </UserControl.Resources>
 
+    <!-- 画面全体 -->
     <Grid Background="#F3F4F6">
 
         <Grid.RowDefinitions>
@@ -157,8 +175,10 @@
                         <!-- 期日 -->
                         <TextBlock Style="{StaticResource InputLabelStyle}"
                                    Margin="0,20,0,8">
+
                             <Run Text="期日"/>
                             <Run Text=" *" Foreground="#DC2626"/>
+
                         </TextBlock>
 
                         <DatePicker x:Name="DueDatePicker"
@@ -181,10 +201,13 @@
                         <!-- 時刻 -->
                         <TextBlock Style="{StaticResource InputLabelStyle}"
                                    Margin="0,20,0,8">
+
                             <Run Text="時刻"/>
                             <Run Text=" *" Foreground="#DC2626"/>
+
                         </TextBlock>
 
+                        <!-- 時刻入力欄 -->
                         <StackPanel Orientation="Horizontal">
 
                             <!-- 時 -->
@@ -210,6 +233,13 @@
                                        FontSize="16"
                                        VerticalAlignment="Center"
                                        Margin="8,0,0,0"/>
+
+                            <!-- 現在時刻ボタン -->
+                            <Button Content="現在時刻"
+                                    Command="{Binding SetCurrentTimeCommand}"
+                                    Style="{StaticResource CurrentTimeButtonStyle}"
+                                    Margin="16,0,0,0"
+                                    ToolTip="日付は変更せず、時と分を現在時刻に合わせます"/>
 
                         </StackPanel>
 
