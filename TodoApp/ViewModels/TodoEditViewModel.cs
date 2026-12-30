@@ -1,5 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
 using System.ComponentModel.DataAnnotations;
 using TodoApp.Models;
 using TodoApp.Services.Interfaces;
@@ -7,7 +8,7 @@ using TodoApp.Services.Interfaces;
 namespace TodoApp.ViewModels
 {
     /// <summary>
-    /// Todo登録・編集画面のViewModel
+    /// TODO登録・編集画面のViewModel
     /// </summary>
     public partial class TodoEditViewModel : ObservableValidator
     {
@@ -18,6 +19,9 @@ namespace TodoApp.ViewModels
         // 現在日時の取得
         private readonly TimeProvider _timeProvider;
 
+        // ロガー
+        private readonly ILogger<TodoEditViewModel> _logger;
+
         // 初期時刻
         private const int DefaultHour = 9;
         private const int DefaultMinute = 0;
@@ -26,7 +30,7 @@ namespace TodoApp.ViewModels
         private DateTime _returnDate;
 
         /// <summary>
-        /// 編集対象のTodoのID
+        /// 編集対象のTODOのID
         /// </summary>
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(IsEditMode))]
@@ -61,7 +65,8 @@ namespace TodoApp.ViewModels
         /// </summary>
         [ObservableProperty]
         [NotifyDataErrorInfo]
-        [Range(0, 23, ErrorMessage = "時は0～23の範囲で選択してください。")]
+        [Range(0, 23,
+            ErrorMessage = "時は0～23の範囲で選択してください。")]
         private int _selectedHour = DefaultHour;
 
         /// <summary>
@@ -69,7 +74,8 @@ namespace TodoApp.ViewModels
         /// </summary>
         [ObservableProperty]
         [NotifyDataErrorInfo]
-        [Range(0, 59, ErrorMessage = "分は0～59の範囲で選択してください。")]
+        [Range(0, 59,
+            ErrorMessage = "分は0～59の範囲で選択してください。")]
         private int _selectedMinute = DefaultMinute;
 
         /// <summary>
@@ -92,42 +98,27 @@ namespace TodoApp.ViewModels
         [NotifyPropertyChangedFor(nameof(CancelButtonText))]
         private bool _isSaved;
 
-        /// <summary>
-        /// 編集モードかどうか
-        /// </summary>
         public bool IsEditMode => TodoId.HasValue;
 
-        /// <summary>
-        /// 入力可能かどうか
-        /// </summary>
         public bool CanEdit => !IsBusy && !IsSaved;
 
-        /// <summary>
-        /// 画面タイトル
-        /// </summary>
         public string ScreenTitle =>
             IsEditMode ? "TODO編集" : "TODO登録";
 
-        /// <summary>
-        /// 保存ボタンの表示文字
-        /// </summary>
         public string SaveButtonText =>
             IsEditMode ? "更新" : "登録";
 
-        /// <summary>
-        /// キャンセルボタンの表示文字
-        /// </summary>
         public string CancelButtonText =>
             IsSaved ? "一覧へ戻る" : "キャンセル";
 
         /// <summary>
-        /// 時の選択肢（0～23）
+        /// 時の選択肢
         /// </summary>
         public IReadOnlyList<int> Hours { get; }
             = Enumerable.Range(0, 24).ToList();
 
         /// <summary>
-        /// 分の選択肢（0～59）
+        /// 分の選択肢
         /// </summary>
         public IReadOnlyList<int> Minutes { get; }
             = Enumerable.Range(0, 60).ToList();
@@ -139,14 +130,15 @@ namespace TodoApp.ViewModels
             ITodoService todoService,
             INavigationService navigationService,
             IDialogService dialogService,
-            TimeProvider timeProvider)
+            TimeProvider timeProvider,
+            ILogger<TodoEditViewModel> logger)
         {
             _todoService = todoService;
             _navigationService = navigationService;
             _dialogService = dialogService;
             _timeProvider = timeProvider;
+            _logger = logger;
 
-            // 入力エラーの変更時に保存ボタンの実行可否を更新
             ErrorsChanged += (_, _) =>
                 SaveCommand.NotifyCanExecuteChanged();
         }
@@ -176,7 +168,8 @@ namespace TodoApp.ViewModels
         /// </summary>
         public async Task InitializeForEditAsync(int todoId)
         {
-            var todo = await _todoService.GetTodoByIdAsync(todoId);
+            var todo =
+                await _todoService.GetTodoByIdAsync(todoId);
 
             if (todo is null)
             {
@@ -200,7 +193,7 @@ namespace TodoApp.ViewModels
         }
 
         /// <summary>
-        /// 保存処理を実行できるか判定する
+        /// 保存処理の実行可否
         /// </summary>
         private bool CanSave()
         {
@@ -208,7 +201,7 @@ namespace TodoApp.ViewModels
         }
 
         /// <summary>
-        /// キャンセル処理を実行できるか判定する
+        /// キャンセル処理の実行可否
         /// </summary>
         private bool CanCancel()
         {
@@ -221,16 +214,17 @@ namespace TodoApp.ViewModels
         [RelayCommand(CanExecute = nameof(CanEdit))]
         private void SetCurrentTime()
         {
-            // 現在日時を取得
             var now = _timeProvider.GetLocalNow();
 
-            // 現在の時・分を設定
             SelectedHour = now.Hour;
             SelectedMinute = now.Minute;
+
+            _logger.LogDebug(
+                "現在時刻を入力欄に設定しました。");
         }
 
         /// <summary>
-        /// 画面の入力内容からTodoモデルを生成する
+        /// 画面の入力内容からTODOモデルを生成する
         /// </summary>
         private Todo CreateTodo()
         {
@@ -245,6 +239,7 @@ namespace TodoApp.ViewModels
                 Id = TodoId ?? 0,
                 Title = Title.Trim(),
                 Description = Description?.Trim(),
+
                 DueDate = date.Date
                     .AddHours(SelectedHour)
                     .AddMinutes(SelectedMinute)
@@ -252,12 +247,11 @@ namespace TodoApp.ViewModels
         }
 
         /// <summary>
-        /// Todoを登録・更新する
+        /// TODOを登録・更新する
         /// </summary>
         [RelayCommand(CanExecute = nameof(CanSave))]
         private async Task SaveAsync()
         {
-            // 保存前に全項目を再検証
             ValidateAllProperties();
 
             if (!CanSave())
@@ -269,29 +263,61 @@ namespace TodoApp.ViewModels
             {
                 IsBusy = true;
 
-                // 入力内容からTodoモデルを生成
                 var todo = CreateTodo();
 
                 if (IsEditMode)
                 {
-                    // 更新処理
                     await _todoService.UpdateTodoAsync(todo);
                 }
                 else
                 {
-                    // 新規登録処理
                     await _todoService.AddTodoAsync(todo);
                 }
 
                 // 保存成功後の状態を更新
                 IsSaved = true;
+
                 _returnDate = todo.DueDate.Date;
 
-                // 保存した期日の一覧画面へ戻る
                 await ReturnToListAsync();
             }
-            catch (Exception)
+            catch (KeyNotFoundException)
             {
+                _logger.LogWarning(
+                    "更新対象のTODOが見つかりません。" +
+                    " ID：{TodoId}",
+                    TodoId);
+
+                _dialogService.ShowError(
+                    "更新対象のTODOが見つかりません。",
+                    "更新エラー");
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                _logger.LogError(
+                    "TODOの保存権限がありません。" +
+                    " 編集モード：{IsEditMode}" +
+                    " エラーコード：{ErrorCode}",
+                    IsEditMode,
+                    ex.HResult);
+
+                _dialogService.ShowError(
+                    "保存先へのアクセス権限がありません。",
+                    "保存エラー");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    "TODOの保存に失敗しました。" +
+                    " 編集モード：{IsEditMode}" +
+                    " ID：{TodoId}" +
+                    " 例外種別：{ExceptionType}" +
+                    " エラーコード：{ErrorCode}",
+                    IsEditMode,
+                    TodoId,
+                    ex.GetType().Name,
+                    ex.HResult);
+
                 _dialogService.ShowError(
                     "TODOの保存に失敗しました。",
                     "保存エラー");
@@ -303,7 +329,7 @@ namespace TodoApp.ViewModels
         }
 
         /// <summary>
-        /// 保存せずに一覧画面へ戻る
+        /// 一覧画面へ戻る
         /// </summary>
         [RelayCommand(CanExecute = nameof(CanCancel))]
         private async Task CancelAsync()
@@ -311,6 +337,14 @@ namespace TodoApp.ViewModels
             try
             {
                 IsBusy = true;
+
+                if (!IsSaved)
+                {
+                    _logger.LogDebug(
+                        "TODOの登録・編集をキャンセルしました。" +
+                        " 編集モード：{IsEditMode}",
+                        IsEditMode);
+                }
 
                 await ReturnToListAsync();
             }
@@ -330,8 +364,17 @@ namespace TodoApp.ViewModels
                 await _navigationService
                     .ReturnToTodoListAsync(_returnDate);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                _logger.LogError(
+                    "TODO一覧画面への復帰に失敗しました。" +
+                    " 保存済み：{IsSaved}" +
+                    " 例外種別：{ExceptionType}" +
+                    " エラーコード：{ErrorCode}",
+                    IsSaved,
+                    ex.GetType().Name,
+                    ex.HResult);
+
                 var message = IsSaved
                     ? "TODOは保存されましたが、一覧の読み込みに失敗しました。"
                     : "TODO一覧の読み込みに失敗しました。";

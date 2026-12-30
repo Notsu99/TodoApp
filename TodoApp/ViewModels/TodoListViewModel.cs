@@ -1,6 +1,8 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
 using System.Collections.ObjectModel;
+using TodoApp.Models;
 using TodoApp.Services.Interfaces;
 using TodoApp.ViewModels.Interfaces;
 
@@ -21,8 +23,12 @@ namespace TodoApp.ViewModels
         // ダイアログサービス
         private readonly IDialogService _dialogService;
 
-        // 現在日時の取得
-        private readonly TimeProvider _timeProvider;
+        // TODO1件分のViewModel生成用ファクトリ
+        private readonly Func<Todo, TodoItemViewModel>
+            _todoItemViewModelFactory;
+
+        // ロガー
+        private readonly ILogger<TodoListViewModel> _logger;
 
         /// <summary>
         /// 選択されている日付
@@ -33,7 +39,10 @@ namespace TodoApp.ViewModels
         /// <summary>
         /// TODO一覧
         /// </summary>
-        public ObservableCollection<TodoItemViewModel> Todos { get; } = new();
+        public ObservableCollection<TodoItemViewModel> Todos
+        {
+            get;
+        } = new();
 
         /// <summary>
         /// データ読み込み中かどうか
@@ -48,24 +57,25 @@ namespace TodoApp.ViewModels
             ITodoService todoService,
             INavigationService navigationService,
             IDialogService dialogService,
-            TimeProvider timeProvider)
+            TimeProvider timeProvider,
+            Func<Todo, TodoItemViewModel> todoItemViewModelFactory,
+            ILogger<TodoListViewModel> logger)
         {
             _todoService = todoService;
             _navigationService = navigationService;
             _dialogService = dialogService;
-            _timeProvider = timeProvider;
+            _todoItemViewModelFactory = todoItemViewModelFactory;
+            _logger = logger;
 
             // 選択日付を本日で初期化
-            _selectedDate = _timeProvider.GetLocalNow().Date;
+            _selectedDate = timeProvider.GetLocalNow().Date;
         }
 
         /// <summary>
         /// 指定された日付のTODO一覧を読み込む
         /// </summary>
-        /// <param name="date">選択された日付</param>
         public async Task LoadTodosAsync(DateTime date)
         {
-            // 二重読み込みを防止
             if (IsLoading)
             {
                 return;
@@ -75,22 +85,19 @@ namespace TodoApp.ViewModels
             {
                 IsLoading = true;
 
-                // 指定された日付のTODOを取得
-                var todos = await _todoService.GetTodosByDateAsync(date);
+                var todos =
+                    await _todoService.GetTodosByDateAsync(date);
 
                 // 選択日付を更新
                 SelectedDate = date.Date;
 
-                // 現在の一覧をクリア
                 Todos.Clear();
 
-                // TODOをTodoItemViewModelに変換して追加
+                // ファクトリを利用してViewModelを生成
                 foreach (var todo in todos)
                 {
-                    var itemViewModel = new TodoItemViewModel(
-                        todo,
-                        _todoService,
-                        _timeProvider);
+                    var itemViewModel =
+                        _todoItemViewModelFactory(todo);
 
                     Todos.Add(itemViewModel);
                 }
@@ -107,7 +114,21 @@ namespace TodoApp.ViewModels
         [RelayCommand]
         private void BackToCalendar()
         {
-            _navigationService.NavigateToCalendar();
+            try
+            {
+                _navigationService.NavigateToCalendar();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    "カレンダー画面への遷移に失敗しました。" +
+                    " 例外種別：{ExceptionType}",
+                    ex.GetType().Name);
+
+                _dialogService.ShowError(
+                    "カレンダー画面の表示に失敗しました。",
+                    "画面遷移エラー");
+            }
         }
 
         /// <summary>
@@ -116,17 +137,31 @@ namespace TodoApp.ViewModels
         [RelayCommand]
         private void CreateTodo()
         {
-            _navigationService.NavigateToTodoCreate(SelectedDate);
+            try
+            {
+                _navigationService.NavigateToTodoCreate(
+                    SelectedDate);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    "TODO登録画面への遷移に失敗しました。" +
+                    " 例外種別：{ExceptionType}",
+                    ex.GetType().Name);
+
+                _dialogService.ShowError(
+                    "TODO登録画面の表示に失敗しました。",
+                    "画面遷移エラー");
+            }
         }
 
         /// <summary>
         /// TODO編集画面へ遷移する
         /// </summary>
-        /// <param name="item">編集対象のTODO</param>
         [RelayCommand]
-        private async Task EditTodoAsync(TodoItemViewModel? item)
+        private async Task EditTodoAsync(
+            TodoItemViewModel? item)
         {
-            // 編集対象が存在しない場合は終了
             if (item is null)
             {
                 return;
@@ -134,17 +169,31 @@ namespace TodoApp.ViewModels
 
             try
             {
-                // 編集画面へ遷移
-                await _navigationService.NavigateToTodoEditAsync(item.Id);
+                await _navigationService
+                    .NavigateToTodoEditAsync(item.Id);
             }
             catch (KeyNotFoundException)
             {
+                _logger.LogWarning(
+                    "編集対象のTODOが見つかりません。" +
+                    " ID：{TodoId}",
+                    item.Id);
+
                 _dialogService.ShowError(
                     "編集対象のTODOが見つかりません。",
                     "編集エラー");
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                _logger.LogError(
+                    "編集対象のTODOの読み込みに失敗しました。" +
+                    " ID：{TodoId}" +
+                    " 例外種別：{ExceptionType}" +
+                    " エラーコード：{ErrorCode}",
+                    item.Id,
+                    ex.GetType().Name,
+                    ex.HResult);
+
                 _dialogService.ShowError(
                     "TODOの読み込みに失敗しました。",
                     "読み込みエラー");
@@ -154,38 +203,57 @@ namespace TodoApp.ViewModels
         /// <summary>
         /// 指定されたTODOを削除する
         /// </summary>
-        /// <param name="item">削除対象のTODO</param>
         [RelayCommand]
-        private async Task DeleteTodoAsync(TodoItemViewModel? item)
+        private async Task DeleteTodoAsync(
+            TodoItemViewModel? item)
         {
-            // 削除対象が存在しない場合は終了
             if (item is null)
             {
                 return;
             }
 
-            // 削除確認ダイアログを表示
             var confirmed = _dialogService.ShowConfirmation(
                 $"「{item.Title}」を削除しますか？",
                 "削除確認");
 
-            // 「いいえ」が選択された場合は終了
             if (!confirmed)
             {
+                _logger.LogDebug(
+                    "TODOの削除をキャンセルしました。" +
+                    " ID：{TodoId}",
+                    item.Id);
+
                 return;
             }
 
             try
             {
-                // TODOを削除
                 await _todoService.DeleteTodoAsync(item.Id);
 
-                // 画面上の一覧から削除
                 Todos.Remove(item);
             }
-            catch (Exception)
+            catch (KeyNotFoundException)
             {
-                // エラーダイアログを表示
+                _logger.LogWarning(
+                    "削除対象のTODOが見つかりません。" +
+                    " ID：{TodoId}",
+                    item.Id);
+
+                _dialogService.ShowError(
+                    "削除対象のTODOが見つかりません。",
+                    "削除エラー");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    "TODOの削除に失敗しました。" +
+                    " ID：{TodoId}" +
+                    " 例外種別：{ExceptionType}" +
+                    " エラーコード：{ErrorCode}",
+                    item.Id,
+                    ex.GetType().Name,
+                    ex.HResult);
+
                 _dialogService.ShowError(
                     "TODOの削除に失敗しました。",
                     "削除エラー");

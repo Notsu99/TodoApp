@@ -1,4 +1,7 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Serilog;
+using TodoApp.Models;
 using TodoApp.Repositories.Implementations;
 using TodoApp.Repositories.Interfaces;
 using TodoApp.Services.Implementations;
@@ -20,6 +23,18 @@ namespace TodoApp.Infrastructure
         public static IServiceCollection AddTodoAppServices(
             this IServiceCollection services)
         {
+            // ログ出力機能の登録
+            services.AddLogging(builder =>
+            {
+                builder.ClearProviders();
+
+                builder.SetMinimumLevel(LogLevel.Trace);
+
+                builder.AddSerilog(
+                    Log.Logger,
+                    dispose: false);
+            });
+
             // 現在日時の取得
             services.AddSingleton<TimeProvider>(
                 TimeProvider.System);
@@ -99,6 +114,14 @@ namespace TodoApp.Infrastructure
                 provider =>
                     () => provider
                         .GetRequiredService<TodoEditViewModel>());
+
+            // TODO1件分のViewModel生成用ファクトリ
+            services.AddSingleton<Func<Todo, TodoItemViewModel>>(
+                provider =>
+                    todo => ActivatorUtilities
+                        .CreateInstance<TodoItemViewModel>(
+                            provider,
+                            todo));
 
             // 通知画面生成用ファクトリ
             services.AddSingleton<Func<NotificationWindow>>(

@@ -1,8 +1,9 @@
-﻿using System;
+﻿using Microsoft.Extensions.Logging;
+using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,6 +17,9 @@ namespace TodoApp.Repositories.Implementations
     /// </summary>
     public class JsonTodoRepository : ITodoRepository
     {
+        // ロガー
+        private readonly ILogger<JsonTodoRepository> _logger;
+
         // TODOデータファイルのパス
         private readonly string _filePath;
 
@@ -38,15 +42,17 @@ namespace TodoApp.Repositories.Implementations
         /// <summary>
         /// コンストラクタ
         /// </summary>
-        public JsonTodoRepository()
+        public JsonTodoRepository(
+            ILogger<JsonTodoRepository> logger)
         {
-            // ユーザーごとのアプリケーションデータ保存先
+            _logger = logger;
+
+            // ユーザーごとの保存先フォルダ
             var directoryPath = Path.Combine(
                 Environment.GetFolderPath(
                     Environment.SpecialFolder.LocalApplicationData),
                 "TodoApp");
 
-            // 保存先フォルダを作成
             Directory.CreateDirectory(directoryPath);
 
             // 各ファイルのパスを設定
@@ -57,10 +63,13 @@ namespace TodoApp.Repositories.Implementations
             _backupFilePath = _filePath + ".bak";
 
             _tempFilePath = _filePath + ".tmp";
+
+            _logger.LogDebug(
+                "JsonTodoRepositoryを初期化しました。");
         }
 
         /// <summary>
-        /// すべてのTodoを取得する
+        /// すべてのTODOを取得する
         /// </summary>
         public async Task<IReadOnlyList<Todo>> GetAllAsync()
         {
@@ -77,7 +86,7 @@ namespace TodoApp.Repositories.Implementations
         }
 
         /// <summary>
-        /// IDに一致するTodoを取得する
+        /// IDに一致するTODOを取得する
         /// </summary>
         public async Task<Todo?> GetByIdAsync(int id)
         {
@@ -88,7 +97,7 @@ namespace TodoApp.Repositories.Implementations
         }
 
         /// <summary>
-        /// Todoを追加する
+        /// TODOを追加する
         /// </summary>
         public async Task AddAsync(Todo todo)
         {
@@ -105,10 +114,8 @@ namespace TodoApp.Repositories.Implementations
                     ? 1
                     : checked(todos.Max(t => t.Id) + 1);
 
-                // TODOを追加
                 todos.Add(todo);
 
-                // ファイルに保存
                 await SaveAsync(todos);
             }
             finally
@@ -118,7 +125,7 @@ namespace TodoApp.Repositories.Implementations
         }
 
         /// <summary>
-        /// Todoを更新する
+        /// TODOを更新する
         /// </summary>
         public async Task UpdateAsync(Todo todo)
         {
@@ -139,10 +146,8 @@ namespace TodoApp.Repositories.Implementations
                         $"ID：{todo.Id} のTodoが見つかりません。");
                 }
 
-                // TODOを更新
                 todos[index] = todo;
 
-                // ファイルに保存
                 await SaveAsync(todos);
             }
             finally
@@ -152,7 +157,7 @@ namespace TodoApp.Repositories.Implementations
         }
 
         /// <summary>
-        /// Todoを1件削除する
+        /// TODOを1件削除する
         /// </summary>
         public async Task DeleteAsync(int id)
         {
@@ -198,13 +203,17 @@ namespace TodoApp.Repositories.Implementations
                     target.DueDate == default ||
                     !expected.TryAdd(target.Id, target))
                 {
+                    _logger.LogWarning(
+                        "一括削除対象の情報が不正です。" +
+                        " ID：{TodoId}",
+                        target.Id);
+
                     throw new ArgumentException(
                         "削除対象の情報が不正、またはIDが重複しています。",
                         nameof(targets));
                 }
             }
 
-            // 削除対象が存在しない場合
             if (expected.Count == 0)
             {
                 return 0;
@@ -214,7 +223,6 @@ namespace TodoApp.Repositories.Implementations
 
             try
             {
-                // 最新のTODOデータを取得
                 var todos = await LoadAsync();
 
                 var matchedIds = new HashSet<int>();
@@ -232,6 +240,11 @@ namespace TodoApp.Repositories.Implementations
                     if (BulkDeleteTarget.FromTodo(todo) != target ||
                         !matchedIds.Add(todo.Id))
                     {
+                        _logger.LogWarning(
+                            "一括削除対象の情報が一致しません。" +
+                            " ID：{TodoId}",
+                            todo.Id);
+
                         throw new InvalidOperationException(
                             "削除対象の内容が変わったか、" +
                             "IDが重複しています。" +
@@ -239,9 +252,15 @@ namespace TodoApp.Repositories.Implementations
                     }
                 }
 
-                // 削除対象がすべて存在するか確認
                 if (matchedIds.Count != expected.Count)
                 {
+                    _logger.LogWarning(
+                        "一括削除対象の件数が一致しません。" +
+                        " 予定件数：{ExpectedCount}" +
+                        " 一致件数：{MatchedCount}",
+                        expected.Count,
+                        matchedIds.Count);
+
                     throw new InvalidOperationException(
                         "削除対象の一部が見つかりません。" +
                         "一覧を再読み込みしてください。");
@@ -251,7 +270,6 @@ namespace TodoApp.Repositories.Implementations
                 int count = todos.RemoveAll(
                     todo => matchedIds.Contains(todo.Id));
 
-                // JSONファイルへ一括保存
                 await SaveAsync(todos);
 
                 return count;
@@ -271,23 +289,31 @@ namespace TodoApp.Repositories.Implementations
 
             try
             {
-                // バックアップも通常データと同様に検証
                 var todos = await ReadAndValidateAsync(
                     _backupFilePath);
+
+                _logger.LogDebug(
+                    "バックアップファイルの検証に成功しました。" +
+                    " TODO件数：{TodoCount}",
+                    todos.Count);
 
                 return todos.Count;
             }
             catch (FileNotFoundException)
             {
-                // バックアップファイルが存在しない
+                _logger.LogWarning(
+                    "バックアップファイルが存在しません。");
+
                 return null;
             }
             catch (JsonException ex)
             {
-                // バックアップファイルも破損している
-                Debug.WriteLine(
-                    $"[JsonTodoRepository] " +
-                    $"バックアップ検証エラー：{ex}");
+                _logger.LogWarning(
+                    "バックアップファイルが破損しています。" +
+                    " 例外種別：{ExceptionType}" +
+                    " 行番号：{LineNumber}",
+                    ex.GetType().Name,
+                    ex.LineNumber);
 
                 return null;
             }
@@ -310,7 +336,7 @@ namespace TodoApp.Repositories.Implementations
                 var backupTodos = await ReadAndValidateAsync(
                     _backupFilePath);
 
-                // 現在のファイルが正常なら復旧を中止
+                // 現在のファイルが正常なら復旧を中止する
                 try
                 {
                     await ReadAndValidateAsync(_filePath);
@@ -321,28 +347,31 @@ namespace TodoApp.Repositories.Implementations
                 }
                 catch (JsonException)
                 {
-                    // 破損しているため復旧処理を続行
+                    _logger.LogDebug(
+                        "復旧対象ファイルの破損を確認しました。");
                 }
                 catch (FileNotFoundException)
                 {
-                    // ファイルが消失しているため復旧処理を続行
+                    _logger.LogWarning(
+                        "復旧対象ファイルが消失しています。");
                 }
 
                 // 復旧専用の一時ファイル
                 var restoreFilePath =
-                    _filePath + ".restore." +
-                    Guid.NewGuid().ToString("N") + ".tmp";
+                    _filePath +
+                    ".restore." +
+                    Guid.NewGuid().ToString("N") +
+                    ".tmp";
 
                 try
                 {
-                    // 検証済みデータを一時ファイルに保存
                     await WriteValidatedFileAsync(
                         restoreFilePath,
                         backupTodos);
 
                     if (File.Exists(_filePath))
                     {
-                        // 破損したファイルの退避先
+                        // 破損ファイルの退避先
                         var corruptFilePath =
                             _filePath +
                             ".corrupt." +
@@ -351,34 +380,32 @@ namespace TodoApp.Repositories.Implementations
                             "." +
                             Guid.NewGuid().ToString("N");
 
-                        // 破損データを退避して復旧
+                        // 破損ファイルを退避して復旧
                         File.Replace(
                             restoreFilePath,
                             _filePath,
                             corruptFilePath);
 
-                        Debug.WriteLine(
-                            $"[JsonTodoRepository] " +
-                            $"破損ファイル退避先：{corruptFilePath}");
+                        _logger.LogWarning(
+                            "破損したTODOデータを退避しました。" +
+                            " ファイル名：{FileName}",
+                            Path.GetFileName(corruptFilePath));
                     }
                     else
                     {
-                        // 元ファイルが存在しない場合
                         File.Move(
                             restoreFilePath,
                             _filePath);
                     }
 
-                    // 復旧後のデータを再検証
+                    // 復旧したデータを検証
                     await ReadAndValidateAsync(_filePath);
 
-                    Debug.WriteLine(
-                        "[JsonTodoRepository] " +
-                        "バックアップからの復旧が完了しました。");
+                    _logger.LogDebug(
+                        "復旧後のJSONファイルの検証が完了しました。");
                 }
                 finally
                 {
-                    // 復旧用一時ファイルを削除
                     TryDeleteTemporaryFile(restoreFilePath);
                 }
             }
@@ -395,28 +422,47 @@ namespace TodoApp.Repositories.Implementations
         {
             try
             {
-                return await ReadAndValidateAsync(_filePath);
+                var todos =
+                    await ReadAndValidateAsync(_filePath);
+
+                _logger.LogDebug(
+                    "TODOデータを読み込みました。" +
+                    " TODO件数：{TodoCount}",
+                    todos.Count);
+
+                return todos;
             }
             catch (FileNotFoundException)
             {
-                // バックアップが残っている場合、
-                // 元ファイルが消失した可能性がある
+                // 元ファイルが消失している場合
                 if (File.Exists(_backupFilePath))
                 {
+                    _logger.LogWarning(
+                        "TODOデータが存在せず、" +
+                        "バックアップファイルのみ存在します。");
+
                     throw new JsonException(
                         "TODOデータが見つかりません。" +
                         "バックアップファイルが存在します。");
                 }
 
-                // 保存途中で強制終了した可能性がある
+                // 保存途中で強制終了した可能性
                 if (File.Exists(_tempFilePath))
                 {
+                    _logger.LogWarning(
+                        "TODOデータが存在せず、" +
+                        "一時ファイルが残っています。");
+
                     throw new JsonException(
                         "TODOデータが見つかりません。" +
                         "保存途中の一時ファイルが存在します。");
                 }
 
                 // 初回起動
+                _logger.LogDebug(
+                    "TODOデータが存在しないため、" +
+                    "空の一覧を返します。");
+
                 return new List<Todo>();
             }
         }
@@ -428,8 +474,8 @@ namespace TodoApp.Repositories.Implementations
         private async Task<List<Todo>> ReadAndValidateAsync(
             string filePath)
         {
-            // ファイルを読み込む
-            var json = await File.ReadAllTextAsync(filePath);
+            var json =
+                await File.ReadAllTextAsync(filePath);
 
             // 空ファイルを検出
             if (string.IsNullOrWhiteSpace(json))
@@ -438,10 +484,11 @@ namespace TodoApp.Repositories.Implementations
                     "TODOデータファイルが空です。");
             }
 
-            // JSONをTodo一覧に変換
-            var todos = JsonSerializer.Deserialize<List<Todo>>(
-                json,
-                _options);
+            // JSONをTODO一覧に変換
+            var todos =
+                JsonSerializer.Deserialize<List<Todo>>(
+                    json,
+                    _options);
 
             if (todos is null)
             {
@@ -461,7 +508,6 @@ namespace TodoApp.Repositories.Implementations
         private static void ValidateTodos(
             IReadOnlyList<Todo> todos)
         {
-            // IDの重複確認用
             var ids = new HashSet<int>();
 
             for (int index = 0; index < todos.Count; index++)
@@ -475,7 +521,7 @@ namespace TodoApp.Repositories.Implementations
                         $"{index + 1}件目のTODOがnullです。");
                 }
 
-                // IDが正しいか確認
+                // IDの確認
                 if (todo.Id <= 0)
                 {
                     throw new JsonException(
@@ -529,18 +575,22 @@ namespace TodoApp.Repositories.Implementations
             // 保存前にデータを検証
             ValidateTodos(todos);
 
-            // 現在のファイルが正常であることを再確認
+            _logger.LogDebug(
+                "TODOデータの保存を開始します。" +
+                " TODO件数：{TodoCount}",
+                todos.Count);
+
             bool currentFileExists;
 
             try
             {
+                // 現在のファイルの整合性を確認
                 await ReadAndValidateAsync(_filePath);
 
                 currentFileExists = true;
             }
             catch (FileNotFoundException)
             {
-                // 初回保存以外でのファイル消失を確認
                 if (File.Exists(_backupFilePath))
                 {
                     throw new JsonException(
@@ -559,33 +609,39 @@ namespace TodoApp.Repositories.Implementations
                         "保存途中の一時ファイルが残っています。");
                 }
 
-                // 正常な元ファイルがあるため、
-                // 古い一時ファイルを別名で退避
                 var abandonedFilePath =
                     _tempFilePath +
                     ".abandoned." +
                     Guid.NewGuid().ToString("N");
 
+                // 古い一時ファイルを退避
                 File.Move(
                     _tempFilePath,
                     abandonedFilePath);
+
+                _logger.LogWarning(
+                    "前回の一時ファイルを退避しました。" +
+                    " ファイル名：{FileName}",
+                    Path.GetFileName(abandonedFilePath));
             }
 
             try
             {
-                // 一時ファイルに書き込み
+                // 一時ファイルへ書き込み
                 await WriteValidatedFileAsync(
                     _tempFilePath,
                     todos);
 
                 if (currentFileExists)
                 {
-                    // 現在の正常なデータをバックアップし、
-                    // 一時ファイルで置き換える
+                    // バックアップを作成して置き換え
                     File.Replace(
                         _tempFilePath,
                         _filePath,
                         _backupFilePath);
+
+                    _logger.LogDebug(
+                        "バックアップファイルを更新しました。");
                 }
                 else
                 {
@@ -593,18 +649,24 @@ namespace TodoApp.Repositories.Implementations
                     File.Move(
                         _tempFilePath,
                         _filePath);
+
+                    _logger.LogInformation(
+                        "TODOデータファイルを新規作成しました。");
                 }
+
+                _logger.LogDebug(
+                    "TODOデータの保存が完了しました。" +
+                    " TODO件数：{TodoCount}",
+                    todos.Count);
             }
             finally
             {
-                // 保存に失敗した場合の一時ファイルを削除
                 TryDeleteTemporaryFile(_tempFilePath);
             }
         }
 
         /// <summary>
-        /// データをファイルに書き込み、
-        /// 書き込み結果を検証する
+        /// データを書き込み、書き込み結果を検証する
         /// </summary>
         private async Task WriteValidatedFileAsync(
             string filePath,
@@ -614,7 +676,6 @@ namespace TodoApp.Repositories.Implementations
                 todos,
                 _options);
 
-            // 新しい一時ファイルを作成
             await using (var stream = new FileStream(
                 filePath,
                 FileMode.CreateNew,
@@ -623,20 +684,19 @@ namespace TodoApp.Repositories.Implementations
                 bufferSize: 4096,
                 useAsync: true))
             {
-                var bytes = System.Text.Encoding.UTF8
-                    .GetBytes(json);
+                var bytes = Encoding.UTF8.GetBytes(json);
 
                 // データを書き込み
                 await stream.WriteAsync(bytes);
 
-                // バッファの内容をファイルに反映
+                // バッファの内容を反映
                 await stream.FlushAsync();
 
                 // ディスクへの書き込みを要求
                 stream.Flush(flushToDisk: true);
             }
 
-            // 書き込んだJSONを再度読み込んで検証
+            // 書き込んだJSONを検証
             var savedTodos =
                 await ReadAndValidateAsync(filePath);
 
@@ -650,7 +710,7 @@ namespace TodoApp.Repositories.Implementations
         /// <summary>
         /// 一時ファイルを削除する
         /// </summary>
-        private static void TryDeleteTemporaryFile(
+        private void TryDeleteTemporaryFile(
             string filePath)
         {
             try
@@ -659,15 +719,19 @@ namespace TodoApp.Repositories.Implementations
             }
             catch (IOException ex)
             {
-                Debug.WriteLine(
-                    $"[JsonTodoRepository] " +
-                    $"一時ファイル削除エラー：{ex}");
+                _logger.LogWarning(
+                    ex,
+                    "一時ファイルの削除に失敗しました。" +
+                    " ファイル名：{FileName}",
+                    Path.GetFileName(filePath));
             }
             catch (UnauthorizedAccessException ex)
             {
-                Debug.WriteLine(
-                    $"[JsonTodoRepository] " +
-                    $"一時ファイル削除権限エラー：{ex}");
+                _logger.LogWarning(
+                    ex,
+                    "一時ファイルの削除権限がありません。" +
+                    " ファイル名：{FileName}",
+                    Path.GetFileName(filePath));
             }
         }
     }
