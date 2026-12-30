@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:models="clr-namespace:TodoApp.Models"
              xmlns:vm="clr-namespace:TodoApp.ViewModels"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:AllTodosViewModel}"
@@ -226,6 +227,17 @@
 
         </Style>
 
+    <Style x:Key="FilterButtonStyle" TargetType="Button">
+            <Setter Property="MinWidth" Value="84"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="Background" Value="#F3F4F6"/>
+            <Setter Property="Foreground" Value="#1F2937"/>
+            <Setter Property="BorderBrush" Value="#D1D5DB"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+
     </UserControl.Resources>
 
     <!-- 画面全体 -->
@@ -283,7 +295,7 @@
 
                 <Grid.RowDefinitions>
 
-                    <!-- 絞り込み・検索条件（今後追加） -->
+                    <!-- 絞り込み・検索条件 -->
                     <RowDefinition Height="Auto"/>
 
                     <!-- 表示件数・一括削除（今後追加） -->
@@ -294,26 +306,105 @@
 
                 </Grid.RowDefinitions>
 
-                <!-- 絞り込み・検索条件の配置予定領域 -->
-                <Grid Grid.Row="0"/>
+                <!-- 状態は即時反映、期日は検索ボタンで反映 -->
+                <StackPanel Grid.Row="0" Margin="0,0,0,12">
+                    <WrapPanel>
+                        <Button Content="すべて"
+                                Command="{Binding ChangeFilterCommand}"
+                                CommandParameter="{x:Static models:TodoFilterType.All}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource FilterButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedFilter}"
+                                                     Value="{x:Static models:TodoFilterType.All}">
+                                            <Setter Property="Background" Value="#DBEAFE"/>
+                                            <Setter Property="Foreground" Value="#1E40AF"/>
+                                            <Setter Property="BorderBrush" Value="#2563EB"/>
+                                            <Setter Property="FontWeight" Value="Bold"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Content="未完了"
+                                Command="{Binding ChangeFilterCommand}"
+                                CommandParameter="{x:Static models:TodoFilterType.Incomplete}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource FilterButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedFilter}"
+                                                     Value="{x:Static models:TodoFilterType.Incomplete}">
+                                            <Setter Property="Background" Value="#DBEAFE"/>
+                                            <Setter Property="Foreground" Value="#1E40AF"/>
+                                            <Setter Property="BorderBrush" Value="#2563EB"/>
+                                            <Setter Property="FontWeight" Value="Bold"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Content="完了"
+                                Command="{Binding ChangeFilterCommand}"
+                                CommandParameter="{x:Static models:TodoFilterType.Completed}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource FilterButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedFilter}"
+                                                     Value="{x:Static models:TodoFilterType.Completed}">
+                                            <Setter Property="Background" Value="#DBEAFE"/>
+                                            <Setter Property="Foreground" Value="#1E40AF"/>
+                                            <Setter Property="BorderBrush" Value="#2563EB"/>
+                                            <Setter Property="FontWeight" Value="Bold"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </WrapPanel>
 
-                <!-- 表示件数 -->
-                <Grid Grid.Row="1"
-                      Margin="0,0,0,16">
+                    <WrapPanel Margin="0,4,0,0">
+                        <StackPanel Margin="0,8,12,0">
+                            <TextBlock Text="期日（開始日）" Margin="0,0,0,4"/>
+                            <DatePicker Width="148" Height="34" FontSize="14"
+                                        VerticalContentAlignment="Center"
+                                        AutomationProperties.Name="開始日"
+                                        SelectedDate="{Binding StartDate, Mode=TwoWay}"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,8,12,0">
+                            <TextBlock Text="期日（終了日）" Margin="0,0,0,4"/>
+                            <DatePicker Width="148" Height="34" FontSize="14"
+                                        VerticalContentAlignment="Center"
+                                        AutomationProperties.Name="終了日"
+                                        SelectedDate="{Binding EndDate, Mode=TwoWay}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom"
+                                    Margin="0,8,0,0">
+                            <Button Content="検索" Command="{Binding SearchCommand}"
+                                    Style="{StaticResource FilterButtonStyle}"
+                                    Background="#2563EB" Foreground="White" BorderThickness="0"/>
+                            <Button Content="クリア" Command="{Binding ClearFilterCommand}"
+                                    Style="{StaticResource FilterButtonStyle}"/>
+                        </StackPanel>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding DateRangeErrorMessage}"
+                               Style="{StaticResource ErrorMessageStyle}"/>
+                </StackPanel>
 
+                <!-- 表示件数と全件数 -->
+                <Grid Grid.Row="1" Margin="0,0,0,12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-
-                    <TextBlock Grid.Column="0"
-                               Text="{Binding Todos.Count,
-                                      StringFormat=表示件数：{0}件}"
-                               d:Text="表示件数：5件"
-                               FontSize="18"
-                               FontWeight="SemiBold"
-                               Foreground="#1F2937"
-                               VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="0" FontSize="16" FontWeight="SemiBold"
+                               Foreground="#1F2937" VerticalAlignment="Center">
+                        <TextBlock.Text>
+                            <MultiBinding StringFormat="表示件数：{0}件 ／ 全{1}件">
+                                <Binding Path="DisplayedCount"/>
+                                <Binding Path="TotalCount"/>
+                            </MultiBinding>
+                        </TextBlock.Text>
+                    </TextBlock>
 
                     <!-- 削除管理ボタンを今後追加 -->
 
@@ -323,7 +414,7 @@
                 <Grid Grid.Row="2">
 
                     <!-- TODO全件一覧 -->
-                    <DataGrid ItemsSource="{Binding Todos}"
+                    <DataGrid ItemsSource="{Binding TodosView}"
                               AutoGenerateColumns="False"
                               IsReadOnly="True"
                               CanUserAddRows="False"
@@ -488,8 +579,8 @@
 
                     </DataGrid>
 
-                    <!-- TODOが存在しない場合 -->
-                    <TextBlock Text="登録されているTODOはありません"
+                    <!-- 表示対象が0件の場合 -->
+                    <TextBlock Text="{Binding EmptyMessage}"
                                FontSize="18"
                                Foreground="#6B7280"
                                HorizontalAlignment="Center"
@@ -509,7 +600,7 @@
 
                                         <MultiDataTrigger.Conditions>
 
-                                            <Condition Binding="{Binding Todos.Count}"
+                                            <Condition Binding="{Binding DisplayedCount}"
                                                        Value="0"/>
 
                                             <Condition Binding="{Binding IsLoading}"
